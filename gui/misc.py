@@ -268,6 +268,16 @@ def combobox_open_on_click(combobox):
     # the menu scrolled, with arrows over the first and last options
     combobox.set_wrap_width(1)
 
+# do the same for the file filters of the Gtk.FileChooserDialog `dialog`
+def file_chooser_open_on_click(dialog):
+    # GTK has no function to get the combobox, so look for it in the internal children
+    def set_up_combobox(child):
+        if isinstance(child, Gtk.ComboBox):
+            combobox_open_on_click(child)
+        elif isinstance(child, Gtk.Container):
+            child.forall(set_up_combobox)
+    dialog.forall(set_up_combobox)
+
 # check if the theme gives `widget` light text, which means a dark background
 def has_dark_theme(widget):
     text = widget.get_style_context().get_color(Gtk.StateFlags.NORMAL)

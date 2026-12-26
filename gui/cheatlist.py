@@ -293,7 +293,7 @@ class CheatList():
             self._popup_items[name] = self.popup.get_children()[-1]
         self.popup.show_all()
 
-    def show_popup(self, button, time):
+    def show_popup(self, event=None):
         entries = [entry for _iter, entry in self._get_selected()]
         entry = entries[0] if entries else None
         for name, is_possible in (
@@ -303,7 +303,8 @@ class CheatList():
                 ('edit', len(entries) == 1 and entry.kind == SCRIPT),
                 ('remove', entry)):
             self._popup_items[name].set_sensitive(bool(is_possible))
-        self.popup.popup(None, None, None, None, button, time)
+        # popup() would close the menu again on release under XWayland
+        self.popup.popup_at_pointer(event)
 
     def button_press(self, event):
         """
@@ -318,7 +319,7 @@ class CheatList():
         elif not selection.path_is_selected(position[0]):
             self.treeview.set_cursor(position[0])
         self.treeview.grab_focus()
-        self.show_popup(event.button, event.get_time())
+        self.show_popup(event)
         return True
 
     def _style_updated_cb(self, treeview):
@@ -1183,6 +1184,7 @@ class CheatList():
             dialog.add_filter(file_filter)
             if action == Gtk.FileChooserAction.OPEN and name == _('All files'):
                 dialog.set_filter(file_filter) # lists can have any name
+        misc.file_chooser_open_on_click(dialog)
         misc.file_chooser_use_home(dialog)
         if self.path:
             dialog.set_current_folder(os.path.dirname(self.path))

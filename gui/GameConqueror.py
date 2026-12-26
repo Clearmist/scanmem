@@ -520,6 +520,7 @@ class GameConqueror():
         self.addcheat_length_spinbutton = self.builder.get_object('Length_SpinButton')
 
         self.addcheat_type_combobox = self.builder.get_object('Type_ComboBoxText')
+        misc.combobox_open_on_click(self.addcheat_type_combobox)
         for entry in MEMORY_TYPES:
             self.addcheat_type_combobox.append_text(entry)
         misc.combobox_set_active_item(self.addcheat_type_combobox, SETTINGS['lock_data_type'])
@@ -728,7 +729,8 @@ class GameConqueror():
         elif event.button == 3: # right click
             path = self.scanresult_tv.get_path_at_pos(int(event.x),int(event.y))
             if path is not None:
-                self.scanresult_popup.popup(None, None, None, None, event.button, event.get_time())
+                # popup() would close the menu again on release under XWayland
+                self.scanresult_popup.popup_at_pointer(event)
                 return path[0] in pathlist
         return False
 
@@ -737,7 +739,7 @@ class GameConqueror():
         return self.cheatlist.button_press(event)
 
     def CheatList_TreeView_popup_menu_cb(self, widget, data=None):
-        self.cheatlist.show_popup(0, 0)
+        self.cheatlist.show_popup()
         return True
 
     def Scan_Button_clicked_cb(self, button, data=None):
