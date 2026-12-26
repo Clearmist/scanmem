@@ -1,9 +1,12 @@
-TESTS = matchpack_test scanfilter_test session_test sm_test.sh
-EXTRA_DIST = sm_test.sh
+TESTS = matchpack_test scanfilter_test session_test inject_test sm_test.sh \
+        x86asm_test.py cheattable_test.py ctlua_test.py
+EXTRA_DIST = sm_test.sh x86asm_test.py cheattable_test.py ctlua_test.py
+TEST_EXTENSIONS = .py
+PY_LOG_COMPILER = python3 -B
 check_PROGRAMS = memfake
 # These link to the libraries. A plain `make` builds them too, such that they get
 # the same CFLAGS, e.g. for a sanitizer, even if `make check` is run without them.
-noinst_PROGRAMS = matchpack_test scanfilter_test session_test
+noinst_PROGRAMS = matchpack_test scanfilter_test session_test inject_test
 
 memfake_SOURCES = memfake.c
 memfake_CFLAGS = -std=gnu99 -Wall
@@ -24,3 +27,8 @@ session_test_SOURCES = session_test.c
 session_test_CFLAGS = -std=gnu99 -Wall
 session_test_CPPFLAGS = -I$(top_srcdir)
 session_test_LDADD = ../libscanmem.la
+
+inject_test_SOURCES = inject_test.c
+inject_test_CFLAGS = -std=gnu99 -Wall -pthread
+inject_test_CPPFLAGS = -I$(top_srcdir)
+inject_test_LDADD = ../libscanmem.la

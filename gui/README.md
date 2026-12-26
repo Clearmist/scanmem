@@ -56,10 +56,35 @@ The interface is similar to the Windows-only Cheat Engine.
   * Memory that is not writable cannot be changed. The access is shown above the table, e.g. `rw-p`
   * Select bytes with the mouse or Shift and copy them with Ctrl+C
   * Click an address to fill it in below, then choose its type and add it to the cheat list
+- Open a cheat table of Cheat Engine (`.ct`) with the button below the scan options or Ctrl+O
+  * Select the process of the game, then check the box of a script to enable it. Uncheck it to disable it again
+  * Change the values below a script like any other value. Values with a list of choices show their names, e.g. "Enabled"
+  * Values show `??` until their script is enabled and the game has loaded what they belong to
+  * If a script is made for another version of the game, a message lists what was not found. Nothing is changed in the game then
+  * Drag entries to move them or to put them into a group
+  * Save the list with Ctrl+S. Lists with scripts, groups or pointers need a name that ends with `.ct`. Cheat Engine can open these files too
+- Use the context-menu of the cheat list to create scripts and groups, to edit a script or to make a pointer with "Change address..."
 - Click the settings icon at the top left to choose the theme, the language, and the columns of both lists
   * Check the columns to show. Drag them or use the arrow buttons to change their order. "Address" and "Value" are always shown first
   * "Previous" is the value during the last scan
   * "Value (hex)" adds a column to the cheat list. It can be edited like "Value" but only takes hexadecimal values that fit the data type. Floats are shown as the bits in memory
+
+## Cheat tables
+
+Scripts are changed into machine code by Game Conqueror itself and are written into the memory of the game from the outside.
+Nothing is started inside Wine, so its version does not matter.
+
+| | Supported | Not supported |
+|---|---|---|
+| Programs | 32-bit and 64-bit x86, native or in Wine and Proton | Other processors |
+| Values | Integers, floats, UTF-8 strings, arrays of bytes, pointers, drop-down lists | Unicode strings, bits, custom types |
+| Scripts | `aobscan`, `aobscanmodule`, `aobscanregion`, `assert`, `alloc`, `globalalloc`, `dealloc`, `label`, `define`, `registersymbol`, `struct`, `readmem`, `reassemble`, `db` to `dq`, `{$lua}`, `luacall` | `createthread`, `loadlibrary`, `include`, `loadbinary`, `{$c}`, `{$try}`, kernel commands |
+| Lua | Calculations, memory, symbols, timers, messages, entries of the list, `autoAssemble`, `openProcess` | Files, programs, windows, Mono, the debugger |
+
+- Entries that are not supported stay in the list and are kept when you save
+- Hotkeys and forms are also kept but have no function
+- The Lua code of a table is checked before any of it runs. If it uses anything else, it does not run at all, and a message shows what is missing. Otherwise you are asked first
+- Only enable scripts that you trust. A script changes the code of the game, and could make it do anything that the game itself can do
 
 ## Screenshot
 

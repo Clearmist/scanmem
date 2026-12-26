@@ -203,6 +203,7 @@ class ModuleMap():
                 last.end = region['end_addr']
             else:
                 self._modules.append(Module(region['start_addr'], region['end_addr'], path))
+        self._code_starts = [region['start_addr'] for region in maps if 'x' in region['flags']]
         self._starts = [module.start for module in self._modules]
 
         # Wine and Proton run the program from their own executable
@@ -231,6 +232,20 @@ class ModuleMap():
             if header is None or address >= module.start + header.image_size:
                 return None
         return module
+
+    # the end of the whole program or library in memory
+    def get_end(self, module):
+        header = self._get_header(module.path)
+        return max(module.end, module.start + (header.image_size if header else 0))
+
+    # Upper and lower case are the same, like on Windows. Return None if it is not found.
+    def find_by_name(self, name):
+        found = [module for module in self._modules if module.name.lower() == name.lower()]
+        for module in found:
+            # The program itself can also map its file, e.g. to check it. That has no code.
+            if any(module.start <= start < self.get_end(module) for start in self._code_starts):
+                return module
+        return found[0] if found else None
 
     # return None if it is not supported
     def get_arch(self, address):

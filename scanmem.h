@@ -31,6 +31,7 @@
 #include <sys/types.h>
 
 #include "scanroutines.h"
+#include "inject.h"
 #include "list.h"
 #include "maps.h"
 #include "value.h"

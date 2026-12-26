@@ -44,6 +44,7 @@ from gi.repository import Pango
 from consts import *
 from hexview import HexView
 from codeview import CodeView
+from cheatlist import CheatList
 from scanmem import Scanmem
 import disasm
 import misc
@@ -479,63 +480,8 @@ class GameConqueror():
 
         # init CheatList TreeView
         self.cheatlist_tv = self.builder.get_object('CheatList_TreeView')
-        # cheatlist contents:                    locked, description, addr,                type, value, valid
-        self.cheatlist_liststore = Gtk.ListStore(bool,   str,         GObject.TYPE_UINT64, str,  str,   bool)
-        self.cheatlist_tv.set_model(self.cheatlist_liststore)
-        self.cheatlist_editing = False
-        # Lock
-        misc.treeview_append_column(self.cheatlist_tv, _('Lock'), 0
-                                        ,renderer_class = Gtk.CellRendererToggle
-                                        ,attributes = (('active',0),)
-                                        ,properties = (('activatable', True)
-                                                      ,('radio', False)
-                                                      ,('inconsistent', False)) 
-                                        ,signals = (('toggled', self.cheatlist_toggle_lock_cb),)
-                                   )
-        # Description
-        misc.treeview_append_column(self.cheatlist_tv, _('Description'), 1
-                                        ,attributes = (('text',1),)
-                                        ,properties = (('editable', True),)
-                                        ,signals = (('edited', self.cheatlist_edit_description_cb),
-                                                    ('editing-started', self.cheatlist_edit_start),
-                                                    ('editing-canceled', self.cheatlist_edit_cancel),)
-                                   )
-        # Address
-        misc.treeview_append_column(self.cheatlist_tv, _('Address'), 2, hex_col=2
-                                        ,attributes = (('text',2),)
-                                        ,properties = (('family', 'monospace'),)
-                                   )
-        # Type
-        misc.treeview_append_column(self.cheatlist_tv, _('Type'), 3
-                                        ,renderer_class = Gtk.CellRendererCombo
-                                        ,attributes = (('text',3),)
-                                        ,properties = (('editable', True)
-                                                      ,('has-entry', False)
-                                                      ,('model', misc.build_simple_str_liststore(MEMORY_TYPES))
-                                                      ,('text-column', 0))
-                                        ,signals = (('edited', self.cheatlist_edit_type_cb),
-                                                    ('editing-started', self.cheatlist_edit_start),
-                                                    ('editing-canceled', self.cheatlist_edit_cancel),)
-                                   )
-        # Value (hex), it is made from the type and the value
-        self.cheatlist_valuehex_column = misc.treeview_append_column(self.cheatlist_tv, _('Value (hex)'), 4
-                                        ,data_func = self.cheatlist_valuehex_data_func
-                                        ,properties = (('editable', True)
-                                                      ,('family', 'monospace'))
-                                        ,signals = (('edited', self.cheatlist_edit_valuehex_cb),
-                                                    ('editing-started', self.cheatlist_edit_start),
-                                                    ('editing-canceled', self.cheatlist_edit_cancel),)
-                                   )
-        self.cheatlist_valuehex_column.set_visible(SETTINGS['cheatlist_value_hex'])
-        # Value 
-        misc.treeview_append_column(self.cheatlist_tv, _('Value'), 4
-                                        ,attributes = (('text',4),)
-                                        ,properties = (('editable', True)
-                                                      ,('family', 'monospace'))
-                                        ,signals = (('edited', self.cheatlist_edit_value_cb),
-                                                    ('editing-started', self.cheatlist_edit_start),
-                                                    ('editing-canceled', self.cheatlist_edit_cancel),)
-                                   )
+        self.cheatlist = CheatList(self, self.cheatlist_tv, MEMORY_TYPES)
+        self.cheatlist.valuehex_column.set_visible(SETTINGS['cheatlist_value_hex'])
 
         # init ProcessList
         self.processfilter_input = self.builder.get_object('ProcessFilter_Input')
@@ -588,13 +534,6 @@ class GameConqueror():
         misc.menu_append_item(self.scanresult_popup, _('Remove this match'), self.scanresult_delete_selected_matches)
         self.scanresult_popup.show_all()
 
-        # init popup menu for cheatlist
-        self.cheatlist_popup = Gtk.Menu()
-        misc.menu_append_item(self.cheatlist_popup, _('Browse this address'), self.cheatlist_popup_cb, 'browse_this_address')
-        misc.menu_append_item(self.cheatlist_popup, _('Copy address'), self.cheatlist_popup_cb, 'copy_address')
-        misc.menu_append_item(self.cheatlist_popup, _('Remove this entry'), self.cheatlist_popup_cb, 'remove_entry')
-        self.cheatlist_popup.show_all()
-
         # init popup menu for scan tabs
         self.scantab_popup = Gtk.Menu()
         self.scantab_popup_tab = None # the tab it was opened for
@@ -603,6 +542,7 @@ class GameConqueror():
         self.scantab_popup.show_all()
 
         self.builder.connect_signals(self)
+        self.main_window.connect('delete-event', self.main_window_delete_event_cb)
         self.main_window.connect('destroy', self.exit)
         self.main_window.connect('key-press-event', self.main_window_key_press_event_cb)
 
@@ -707,47 +647,15 @@ class GameConqueror():
         return True
 
     def RemoveAllCheat_Button_clicked_cb(self, button, data=None):
-        self.cheatlist_liststore.clear()
+        self.cheatlist.when_inactive(self.cheatlist.get_all_entries(), self.cheatlist.clear)
         return True
 
     def LoadCheat_Button_clicked_cb(self, button, data=None):
-        dialog = Gtk.FileChooserDialog(title=_("Open.."),
-                                       transient_for=self.main_window,
-                                       action=Gtk.FileChooserAction.OPEN,
-                                       buttons=(Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL,
-                                                Gtk.STOCK_OPEN, Gtk.ResponseType.OK))
-        dialog.set_default_response(Gtk.ResponseType.OK)
-
-        response = dialog.run()
-        if response == Gtk.ResponseType.OK:
-            try:
-                with open(dialog.get_filename(), 'r') as f:
-                    obj = json.load(f)
-                    for row in obj['cheat_list']:
-                        self.add_to_cheat_list(row[2],row[4],row[3],row[1],True)
-            except:
-                pass
-        dialog.destroy()
+        self.cheatlist.open()
         return True
 
     def SaveCheat_Button_clicked_cb(self, button, data=None):
-        dialog = Gtk.FileChooserDialog(title=_("Save.."),
-                                       transient_for=self.main_window,
-                                       action=Gtk.FileChooserAction.SAVE,
-                                       buttons=(Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL,
-                                                Gtk.STOCK_SAVE, Gtk.ResponseType.OK))
-        dialog.set_default_response(Gtk.ResponseType.OK)
-        dialog.set_do_overwrite_confirmation(True)
-
-        response = dialog.run()
-        if response == Gtk.ResponseType.OK:
-            try:
-                with open(dialog.get_filename(), 'w') as f:
-                    obj = {'cheat_list' : [list(i) for i in self.cheatlist_liststore]}
-                    json.dump(obj, f);
-            except:
-                pass
-        dialog.destroy()
+        self.cheatlist.save()
         return True
 
     def SearchScope_Scale_value_changed_cb(self, scale, data=None):
@@ -826,20 +734,11 @@ class GameConqueror():
 
     def CheatList_TreeView_button_press_event_cb(self, widget, event, data=None):
         self.deselect_on_empty_click(self.cheatlist_tv, event)
-        if event.button == 3: # right click
-            pathlist = self.cheatlist_tv.get_selection().get_selected_rows()[1]
-            path = self.cheatlist_tv.get_path_at_pos(int(event.x),int(event.y))
-            if path is not None:
-                self.cheatlist_popup.popup(None, None, None, None, event.button, event.get_time())
-                return path[0] in pathlist
-        return False
+        return self.cheatlist.button_press(event)
 
     def CheatList_TreeView_popup_menu_cb(self, widget, data=None):
-        pathlist = self.cheatlist_tv.get_selection().get_selected_rows()[1]
-        if len(pathlist):
-            self.cheatlist_popup.popup(None, None, None, None, 0, 0)
-            return True
-        return False
+        self.cheatlist.show_popup(0, 0)
+        return True
 
     def Scan_Button_clicked_cb(self, button, data=None):
         self.do_scan()
@@ -927,7 +826,7 @@ class GameConqueror():
 
     def CheatListValueHex_CheckButton_toggled_cb(self, checkbutton, data=None):
         SETTINGS['cheatlist_value_hex'] = checkbutton.get_active()
-        self.cheatlist_valuehex_column.set_visible(SETTINGS['cheatlist_value_hex'])
+        self.cheatlist.valuehex_column.set_visible(SETTINGS['cheatlist_value_hex'])
         self.save_settings()
 
     # not modal, so it can stay open while typing in the value input
@@ -1119,11 +1018,6 @@ class GameConqueror():
             self.close_tab(self.scantab_popup_tab)
         return True
 
-    def cheatlist_edit_start(self, a, b, c):
-        self.cheatlist_editing = True
-    def cheatlist_edit_cancel(self, a):
-        self.cheatlist_editing = False
-
     def scanresult_style_updated_cb(self, treeview, data=None):
         is_dark = misc.has_dark_theme(treeview)
         self.changed_color = CHANGED_COLOR_ON_DARK if is_dark else CHANGED_COLOR_ON_LIGHT
@@ -1186,131 +1080,18 @@ class GameConqueror():
             self.cheatlist_tv.grab_focus()
             if self.cheatlist_tv.get_cursor()[0] is not None:
                 curpos = self.cheatlist_tv.get_cursor()[0]
-                valcol = self.cheatlist_tv.get_column(5)
+                valcol = self.cheatlist.value_column
                 self.cheatlist_tv.set_cursor(curpos, valcol)
 
     def CheatList_TreeView_key_press_event_cb(self, cheatlist_tv, event, data=None):
         keycode = event.keyval
         pressedkey = Gdk.keyval_name(keycode)
         if pressedkey in {'Delete', 'BackSpace'}:
-            (model, pathlist) = self.cheatlist_tv.get_selection().get_selected_rows()
-            for path in reversed(pathlist):
-                self.cheatlist_liststore.remove(model.get_iter(path))
+            self.cheatlist.remove_selected()
         elif pressedkey == 'j' and (event.state & Gdk.ModifierType.CONTROL_MASK):
             self.scanresult_tv.grab_focus()
             if self.scanresult_tv.get_cursor()[0] is not None:
                 self.scanresult_tv.set_cursor(0)
-
-    def cheatlist_popup_cb(self, menuitem, data=None):
-        self.cheatlist_editing = False
-        (model, pathlist) = self.cheatlist_tv.get_selection().get_selected_rows()
-        if data == 'remove_entry':
-            for path in reversed(pathlist):
-                self.cheatlist_liststore.remove(model.get_iter(path)) 
-            return True
-        (addr, typestr, value) = model.get(model.get_iter(pathlist[0]), 2, 3, 4)
-        if data == 'browse_this_address':
-            self.browse_value(addr, typestr, value)
-            return True
-        elif data == 'copy_address':
-            addr = '%x' %(addr,)
-            CLIPBOARD.set_text(addr, len(addr))
-            return True
-        return False
-
-    # return the rows that an edit of the row `row_str` applies to
-    # These are all selected rows if it is one of them. GTK can also edit a row
-    # that is not selected, and then the edit applies only to that row.
-    def get_cheatlist_edit_rows(self, row_str):
-        edited_row = int(row_str)
-        pathlist = self.cheatlist_tv.get_selection().get_selected_rows()[1]
-        rows = [path[0] for path in pathlist]
-        return rows if edited_row in rows else [edited_row]
-
-    def cheatlist_toggle_lock(self, row):
-        if self.cheatlist_liststore[row][5]: # valid
-            locked = self.cheatlist_liststore[row][0]
-            locked = not locked
-            self.cheatlist_liststore[row][0] = locked
-        if locked:
-            #TODO: check value(valid number & not overflow), if failed, unlock it and do nothing
-            pass
-        else:
-            #TODO: update its value?
-            pass
-        return True
-
-    def cheatlist_toggle_lock_cb(self, cellrenderertoggle, row_str, data=None):
-        if not row_str:
-            return True
-        for row in self.get_cheatlist_edit_rows(row_str):
-            self.cheatlist_toggle_lock(row)
-        return True
-
-    def cheatlist_toggle_lock_flag_cb(self, cell, path, new_text, data=None):
-        self.cheatlist_editing = False
-        # currently only one lock flag is supported
-        return True
-
-    def cheatlist_edit_description_cb(self, cell, path, new_text, data=None):
-        self.cheatlist_editing = False
-        for row in self.get_cheatlist_edit_rows(path):
-            self.cheatlist_liststore[row][1] = new_text
-        return True
-
-    def cheatlist_edit_value_cb(self, cell, path, new_text, data=None):
-        self.cheatlist_editing = False
-        # ignore empty value
-        if new_text == '':
-            return True
-        for row in self.get_cheatlist_edit_rows(path):
-            if not self.cheatlist_liststore[row][5]: #not valid
-                continue
-            self.set_cheatlist_value(row, new_text)
-        return True
-
-    def cheatlist_edit_valuehex_cb(self, cell, path, new_text, data=None):
-        self.cheatlist_editing = False
-        # ignore empty value
-        if new_text == '':
-            return True
-        rows = [row for row in self.get_cheatlist_edit_rows(path) if self.cheatlist_liststore[row][5]] # valid
-        # the types of the rows may differ, so change nothing unless the value fits all of them
-        try:
-            values = [self.hex2value(typestr, new_text, value)
-                      for (typestr, value) in (self.cheatlist_liststore[row][3:5] for row in rows)]
-        except ValueError as e:
-            self.show_error(str(e))
-            return True
-        for row, value in zip(rows, values):
-            self.set_cheatlist_value(row, value)
-        return True
-
-    def set_cheatlist_value(self, row, new_value):
-        self.cheatlist_liststore[row][4] = new_value
-        if self.cheatlist_liststore[row][0]: # locked
-            # data_worker will handle this
-            pass
-        else:
-            (addr, typestr, value) = self.cheatlist_liststore[row][2:5]
-            self.write_value(addr, typestr, value)
-
-    # show the value in hexadecimal notation (callback for TreeView)
-    def cheatlist_valuehex_data_func(self, column, cell, model, iter, data=None):
-        (typestr, value, valid) = model.get(iter, 3, 4, 5)
-        cell.set_property('text', self.value2hex(typestr, value) if valid else value)
-
-    def cheatlist_edit_type_cb(self, cell, path, new_text, data=None):
-        self.cheatlist_editing = False
-        for row in self.get_cheatlist_edit_rows(path):
-            (addr, typestr, value) = self.cheatlist_liststore[row][2:5]
-            if new_text == typestr:
-                continue
-            if new_text in {'bytearray', 'string'}:
-                self.cheatlist_liststore[row][4] = self.bytes2value(new_text, self.read_memory(addr, self.get_type_size(typestr, value)))
-            self.cheatlist_liststore[row][3] = new_text
-            self.cheatlist_liststore[row][0] = False # unlock
-        return True
 
     # Process list
 
@@ -1700,8 +1481,9 @@ class GameConqueror():
     def add_address_to_cheat_list(self, addr, typestr, length, description):
         try:
             addr = int(addr, 16)
-            addr = GObject.Value(GObject.TYPE_UINT64, addr)
-        except (ValueError, OverflowError):
+            if not 0 <= addr < 1 << 64:
+                raise ValueError
+        except ValueError:
             self.show_error(_('Please enter a valid address.'))
             return False
 
@@ -1724,11 +1506,7 @@ class GameConqueror():
         return typestr
 
     def add_to_cheat_list(self, addr, value, typestr, description=_('No Description'), at_end=False):
-        vt = self.get_memory_type(typestr)
-        if at_end:
-            self.cheatlist_liststore.append([False, description, addr, vt, str(value), True])
-        else:
-            self.cheatlist_liststore.prepend([False, description, addr, vt, str(value), True])
+        self.cheatlist.add_address(addr, value, self.get_memory_type(typestr), description, at_end)
 
     def init_processlist_treeview(self, treeview, only_apps):
         model = self.processlist_liststore.filter_new(root=None)
@@ -1833,9 +1611,8 @@ class GameConqueror():
             # the addresses in the other tabs do not apply to this process either
             self.reset_other_tabs()
 
-        # unlock all entries in cheat list
-        for i in range(len(self.cheatlist_liststore)):
-            self.cheatlist_liststore[i][0] = False
+        # this also unlocks all entries, and forgets the scripts of another process
+        self.cheatlist.set_process(self.pid)
 
     def read_maps(self):
         lines = open('/proc/%d/maps' % (self.pid,)).readlines()
@@ -2127,6 +1904,18 @@ class GameConqueror():
             self.progress_watcher, priority=GLib.PRIORITY_DEFAULT_IDLE)
         threading.Thread(target=self.scan_thread_func, args=(cmd, was_first_scan)).start()
 
+    # Disable the widgets that need the backend, while another thread uses it
+    def begin_work(self):
+        self.is_scanning = True
+        for wid in self.disablelist + [self.scan_button, self.undo_button]:
+            wid.set_sensitive(False)
+
+    def end_work(self):
+        self.is_scanning = False
+        for wid in self.disablelist + [self.scan_button]:
+            wid.set_sensitive(True)
+        self.update_undo_button()
+
     # the worker thread only does the blocking backend call, then hands the
     # widget updates back to the main loop with idle_add. touching GTK widgets
     # off the main thread is not safe.
@@ -2233,24 +2022,16 @@ class GameConqueror():
 
     # read/write data periodically
     def data_worker(self):
-        if (self.is_scanning) or (self.pid == 0) or (self.backend.process_is_dead(self.pid)):
+        if (self.is_scanning) or (self.pid == 0):
+            return not self.exit_flag
+        if self.backend.process_is_dead(self.pid):
+            # the scripts and locked addresses do not apply to its next start
+            if self.cheatlist.target is not None:
+                self.cheatlist.set_process(0)
             return not self.exit_flag
         if self.command_lock.acquire(0): # non-blocking
             try:
-                # Write to memory locked values in cheat list
-                for i in self.cheatlist_liststore:
-                    if i[0] and i[5]: # locked and valid
-                        self.write_value(i[2], i[3], i[4]) # addr, typestr, value
-                # Update visible (and unlocked) cheat list rows
-                rows = self.get_visible_rows(self.cheatlist_tv)
-                for i in rows:
-                    locked, desc, addr, typestr, value, valid = self.cheatlist_liststore[i]
-                    if valid and not locked:
-                        newvalue = self.read_value(addr, typestr, value)
-                        if newvalue is None:
-                            self.cheatlist_liststore[i] = (False, desc, addr, typestr, '??', False)
-                        elif newvalue != value and not self.cheatlist_editing:
-                            self.cheatlist_liststore[i] = (locked, desc, addr, typestr, str(newvalue), valid)
+                self.cheatlist.update()
                 # Update visible scanresult rows
                 rows = self.get_visible_rows(self.scanresult_tv)
                 for i in rows:
@@ -2304,6 +2085,14 @@ class GameConqueror():
 
         with self.command_lock:
             self.backend.send_command('write %s %s %s'%(typestr, addr, value))
+
+    # ask about scripts that are still enabled before the window is closed
+    def main_window_delete_event_cb(self, window, event, data=None):
+        if self.stop_button.get_visible(): # a scan does not keep the window open
+            return False
+        if not self.is_scanning:
+            self.cheatlist.when_inactive(self.cheatlist.get_all_entries(), self.main_window.destroy)
+        return True
 
     def exit(self, object, data=None):
         self.exit_flag = True

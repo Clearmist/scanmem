@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: scanmem 0.17-pre\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 19:12-0700\n"
+"POT-Creation-Date: 2026-12-25 20:17-0700\n"
 "PO-Revision-Date: 2017-09-02 12:31+0300\n"
 "Last-Translator: Salvador Pardiñas <darkfm(at)vera.com.uy>\n"
 "Language: es\n"
@@ -79,7 +79,7 @@ msgstr "Especifique tamaño del dato (sólamente string/array de datos)"
 msgid "_Length:"
 msgstr "_Tamaño:"
 
-#: ../gui/GameConqueror.ui.h:17 ../gui/GameConqueror.py:581
+#: ../gui/GameConqueror.ui.h:17 ../gui/GameConqueror.py:531
 msgid "Add to cheat list"
 msgstr "Añadir a lista de trucos"
 
@@ -95,11 +95,11 @@ msgstr "Configuración"
 msgid "Select a process (CTRL+F)"
 msgstr "Seleccionar un proceso (CTRL+F)"
 
-#: ../gui/GameConqueror.ui.h:21 ../gui/GameConqueror.py:1830
+#: ../gui/GameConqueror.ui.h:21 ../gui/GameConqueror.py:1601
 msgid "Select a process"
 msgstr "Seleccionar un proceso"
 
-#: ../gui/GameConqueror.ui.h:22 ../gui/GameConqueror.py:1829
+#: ../gui/GameConqueror.ui.h:22 ../gui/GameConqueror.py:1600
 msgid "No process selected"
 msgstr "Ningún proceso seleccionado"
 
@@ -293,17 +293,18 @@ msgstr "Añadir una dirección manualmente"
 msgid "_Add"
 msgstr "_Añadir"
 
-#: ../gui/GameConqueror.ui.h:74 ../gui/GameConqueror.py:1442
+#: ../gui/GameConqueror.ui.h:74 ../gui/GameConqueror.py:1216
 msgid "_Close"
 msgstr "_Cerrar"
 
-#: ../gui/GameConqueror.ui.h:75 ../gui/GameConqueror.py:1415
-#: ../gui/GameConqueror.py:2065
+#: ../gui/GameConqueror.ui.h:75 ../gui/GameConqueror.py:1189
+#: ../gui/GameConqueror.py:1835 ../gui/cheatlist.py:664
 msgid "_OK"
 msgstr "_OK"
 
-#: ../gui/GameConqueror.ui.h:76 ../gui/GameConqueror.py:1414
-#: ../gui/GameConqueror.py:1441 ../gui/GameConqueror.py:2064
+#: ../gui/GameConqueror.ui.h:76 ../gui/GameConqueror.py:1188
+#: ../gui/GameConqueror.py:1215 ../gui/GameConqueror.py:1834
+#: ../gui/cheatlist.py:663 ../gui/cheatlist.py:998 ../gui/cheatlist.py:1132
 msgid "_Cancel"
 msgstr "_Cancelar"
 
@@ -375,8 +376,8 @@ msgstr ""
 msgid "Cheat list columns"
 msgstr "Columnas de la lista de trucos"
 
-#. Value (hex), it is made from the type and the value
-#: ../gui/GameConqueror.ui.h:93 ../gui/GameConqueror.py:517
+#. it is made from the type and the value
+#: ../gui/GameConqueror.ui.h:93 ../gui/cheatlist.py:222
 msgid "Value (hex)"
 msgstr "Valor (hex)"
 
@@ -467,332 +468,306 @@ msgstr ""
 "\n"
 " Para strings: inserte el string directamente"
 
-#: ../gui/GameConqueror.py:150
+#: ../gui/GameConqueror.py:151
 msgid "all"
 msgstr "todos"
 
-#: ../gui/GameConqueror.py:150
+#: ../gui/GameConqueror.py:151
 msgid "Any number. Searches for all types of int and float"
 msgstr "Cualquier número. Busca todos los tipos de int y float"
 
-#: ../gui/GameConqueror.py:151
+#: ../gui/GameConqueror.py:152
 msgid "integer"
 msgstr "entero"
 
-#: ../gui/GameConqueror.py:151
+#: ../gui/GameConqueror.py:152
 msgid "Whole number of any size. Searches for int8, int16, int32 and int64"
 msgstr "Número entero de cualquier tamaño. Busca int8, int16, int32 e int64"
 
-#: ../gui/GameConqueror.py:152
+#: ../gui/GameConqueror.py:153
 msgid "byte, char"
 msgstr "byte, char"
 
-#: ../gui/GameConqueror.py:152
+#: ../gui/GameConqueror.py:153
 #, python-format
 msgid "Whole number in 1 byte, %s"
 msgstr "Número entero en 1 byte, %s"
 
-#: ../gui/GameConqueror.py:153
+#: ../gui/GameConqueror.py:154
 msgid "2 bytes, short, word"
 msgstr "2 bytes, short, word"
 
-#: ../gui/GameConqueror.py:153
+#: ../gui/GameConqueror.py:154
 #, python-format
 msgid "Whole number in 2 bytes, %s"
 msgstr "Número entero en 2 bytes, %s"
 
-#: ../gui/GameConqueror.py:154
+#: ../gui/GameConqueror.py:155
 msgid "4 bytes, int, dword"
 msgstr "4 bytes, int, dword"
 
-#: ../gui/GameConqueror.py:154
+#: ../gui/GameConqueror.py:155
 #, python-format
 msgid "Whole number in 4 bytes, %s. The most common one"
 msgstr "Número entero en 4 bytes, %s. El más común"
 
-#: ../gui/GameConqueror.py:155
+#: ../gui/GameConqueror.py:156
 msgid "8 bytes, long long, qword"
 msgstr "8 bytes, long long, qword"
 
-#: ../gui/GameConqueror.py:155
+#: ../gui/GameConqueror.py:156
 #, python-format
 msgid "Whole number in 8 bytes, %s"
 msgstr "Número entero en 8 bytes, %s"
 
-#: ../gui/GameConqueror.py:156
+#: ../gui/GameConqueror.py:157
 msgid "floating point, decimal"
 msgstr "coma flotante, decimal"
 
-#: ../gui/GameConqueror.py:156
+#: ../gui/GameConqueror.py:157
 msgid "Decimal number of any size. Searches for float32 and float64"
 msgstr "Número decimal de cualquier tamaño. Busca float32 y float64"
 
-#: ../gui/GameConqueror.py:157
+#: ../gui/GameConqueror.py:158
 msgid "float, single"
 msgstr "float, single"
 
-#: ../gui/GameConqueror.py:157
+#: ../gui/GameConqueror.py:158
 msgid "Decimal number in 4 bytes, with about 7 digits. The most common one"
 msgstr "Número decimal en 4 bytes, con unos 7 dígitos. El más común"
 
-#: ../gui/GameConqueror.py:158
+#: ../gui/GameConqueror.py:159
 msgid "double"
 msgstr "double"
 
-#: ../gui/GameConqueror.py:158
+#: ../gui/GameConqueror.py:159
 msgid "Decimal number in 8 bytes, with about 15 digits"
 msgstr "Número decimal en 8 bytes, con unos 15 dígitos"
 
-#: ../gui/GameConqueror.py:159
+#: ../gui/GameConqueror.py:160
 msgid "array of bytes, AOB"
 msgstr "array de bytes, AOB"
 
-#: ../gui/GameConqueror.py:159
+#: ../gui/GameConqueror.py:160
 msgid "Sequence of bytes in hexadecimal notation, e.g. FE DC ?? 98"
 msgstr "Secuencia de bytes en notación hexadecimal, p. ej. FE DC ?? 98"
 
-#: ../gui/GameConqueror.py:160
+#: ../gui/GameConqueror.py:161
 msgid "text"
 msgstr "texto"
 
-#: ../gui/GameConqueror.py:160
+#: ../gui/GameConqueror.py:161
 msgid "Text in UTF-8 or ASCII. Upper and lower case are different"
 msgstr "Texto en UTF-8 o ASCII. Se distinguen mayúsculas y minúsculas"
 
 #. names of the scan types, and the search syntax they stand for
 #. each %s is a value input that is needed
-#: ../gui/GameConqueror.py:164
+#: ../gui/GameConqueror.py:165
 msgid "Exact Value"
 msgstr "Valor exacto"
 
 #. can also be any other search syntax
-#: ../gui/GameConqueror.py:165
+#: ../gui/GameConqueror.py:166
 msgid "Bigger than..."
 msgstr "Mayor que..."
 
-#: ../gui/GameConqueror.py:166
+#: ../gui/GameConqueror.py:167
 msgid "Smaller than..."
 msgstr "Menor que..."
 
-#: ../gui/GameConqueror.py:167
+#: ../gui/GameConqueror.py:168
 msgid "Value between..."
 msgstr "Valor entre..."
 
-#: ../gui/GameConqueror.py:168
+#: ../gui/GameConqueror.py:169
 msgid "Unknown initial value"
 msgstr "Valor inicial desconocido"
 
-#: ../gui/GameConqueror.py:169
+#: ../gui/GameConqueror.py:170
 msgid "Increased value"
 msgstr "Valor incrementado"
 
-#: ../gui/GameConqueror.py:170
+#: ../gui/GameConqueror.py:171
 msgid "Increased value by ..."
 msgstr "Valor incrementado en ..."
 
-#: ../gui/GameConqueror.py:171
+#: ../gui/GameConqueror.py:172
 msgid "Decreased value"
 msgstr "Valor disminuido"
 
-#: ../gui/GameConqueror.py:172
+#: ../gui/GameConqueror.py:173
 msgid "Decreased value by ..."
 msgstr "Valor disminuido en ..."
 
-#: ../gui/GameConqueror.py:173
+#: ../gui/GameConqueror.py:174
 msgid "Changed value"
 msgstr "Valor cambiado"
 
-#: ../gui/GameConqueror.py:174
+#: ../gui/GameConqueror.py:175
 msgid "Unchanged value"
 msgstr "Valor sin cambios"
 
-#: ../gui/GameConqueror.py:175
+#: ../gui/GameConqueror.py:176
 msgid "Ignore value"
 msgstr "Ignorar valor"
 
-#: ../gui/GameConqueror.py:192
+#: ../gui/GameConqueror.py:193
 msgid "Basic"
 msgstr "Básico"
 
-#: ../gui/GameConqueror.py:192
+#: ../gui/GameConqueror.py:193
 msgid "Normal"
 msgstr "Normal"
 
-#: ../gui/GameConqueror.py:192
+#: ../gui/GameConqueror.py:193
 msgid "Writable"
 msgstr "Escribible"
 
-#: ../gui/GameConqueror.py:192
+#: ../gui/GameConqueror.py:193
 msgid "Full"
 msgstr "Completo"
 
-#: ../gui/GameConqueror.py:196
+#: ../gui/GameConqueror.py:197
 msgid "Scans the writable memory of the heap, stack, and executable"
 msgstr "Escanea la memoria escribible del heap, la pila y el ejecutable"
 
-#: ../gui/GameConqueror.py:197
+#: ../gui/GameConqueror.py:198
 msgid "Scans the same memory as Basic plus writable memory without a file"
 msgstr ""
 "Escanea la misma memoria que \"Básico\" más la memoria escribible sin archivo"
 
-#: ../gui/GameConqueror.py:198
+#: ../gui/GameConqueror.py:199
 msgid "Scans all writable memory including that of shared libraries"
 msgstr ""
 "Escanea toda la memoria escribible, incluida la de las bibliotecas "
 "compartidas"
 
-#: ../gui/GameConqueror.py:199
+#: ../gui/GameConqueror.py:200
 msgid "Scans all readable memory including code and read-only data"
 msgstr ""
 "Escanea toda la memoria legible, incluidos el código y los datos de solo "
 "lectura"
 
-#: ../gui/GameConqueror.py:320
+#: ../gui/GameConqueror.py:321
 msgid "System language"
 msgstr "Idioma del sistema"
 
 #. init result columns, the shown ones first
-#: ../gui/GameConqueror.py:329
+#: ../gui/GameConqueror.py:330
 msgid "Offset"
 msgstr "Desplazamiento"
 
-#: ../gui/GameConqueror.py:329
+#: ../gui/GameConqueror.py:330
 msgid "Region Type"
 msgstr "Tipo de región"
 
-#: ../gui/GameConqueror.py:330
+#: ../gui/GameConqueror.py:331
 msgid "Previous"
 msgstr "Anterior"
 
 #. init columns
-#. Address
 #. a translation may have wide characters, so it is not a part of the header text
-#: ../gui/GameConqueror.py:455 ../gui/GameConqueror.py:500
-#: ../gui/GameConqueror.py:2047 ../gui/codeview.py:70 ../gui/codeview.py:75
-#: ../gui/codeview.py:79 ../gui/hexview.py:122
+#: ../gui/GameConqueror.py:456 ../gui/GameConqueror.py:1817
+#: ../gui/cheatlist.py:215 ../gui/cheatlist.py:676 ../gui/codeview.py:70
+#: ../gui/codeview.py:75 ../gui/codeview.py:79 ../gui/hexview.py:122
 msgid "Address"
 msgstr "Dirección"
 
-#. Value
-#: ../gui/GameConqueror.py:459 ../gui/GameConqueror.py:527
+#: ../gui/GameConqueror.py:460 ../gui/cheatlist.py:224
 msgid "Value"
 msgstr "Valor"
 
-#. Lock
-#: ../gui/GameConqueror.py:483
-msgid "Lock"
-msgstr "Bloqueo"
-
-#. Description
-#: ../gui/GameConqueror.py:492 ../gui/GameConqueror.py:957
-msgid "Description"
-msgstr "Descripción"
-
-#. Type
-#: ../gui/GameConqueror.py:505 ../gui/GameConqueror.py:2050
-msgid "Type"
-msgstr "Tipo"
-
-#: ../gui/GameConqueror.py:582 ../gui/GameConqueror.py:589
+#: ../gui/GameConqueror.py:532 ../gui/cheatlist.py:249
 msgid "Browse this address"
 msgstr "Ver esta dirección"
 
-#: ../gui/GameConqueror.py:583
+#: ../gui/GameConqueror.py:533
 msgid "Scan for this address"
 msgstr "Escanear esta dirección"
 
-#: ../gui/GameConqueror.py:584
+#: ../gui/GameConqueror.py:534
 msgid "Remove this match"
 msgstr "Eliminar esta dirección"
 
-#: ../gui/GameConqueror.py:590
-msgid "Copy address"
-msgstr "Copiar dirección"
-
-#: ../gui/GameConqueror.py:591
-msgid "Remove this entry"
-msgstr "Eliminar esta dirección"
-
 #. the tab it was opened for
-#: ../gui/GameConqueror.py:597 ../gui/GameConqueror.py:1413
+#: ../gui/GameConqueror.py:540 ../gui/GameConqueror.py:1187
 msgid "Rename tab"
 msgstr "Renombrar pestaña"
 
-#: ../gui/GameConqueror.py:598 ../gui/GameConqueror.py:1375
+#: ../gui/GameConqueror.py:541 ../gui/GameConqueror.py:1149
 msgid "Close tab"
 msgstr "Cerrar pestaña"
 
-#: ../gui/GameConqueror.py:651 ../gui/GameConqueror.py:771
-#: ../gui/GameConqueror.py:1021 ../gui/GameConqueror.py:2091
+#: ../gui/GameConqueror.py:595 ../gui/GameConqueror.py:683
+#: ../gui/GameConqueror.py:924 ../gui/GameConqueror.py:1861
+#: ../gui/cheatlist.py:94 ../gui/cheatlist.py:687 ../gui/cheatlist.py:945
 msgid "Please select a process"
 msgstr "Por favor seleccione un proceso"
 
-#: ../gui/GameConqueror.py:663
+#: ../gui/GameConqueror.py:607
 msgid "Invalid address"
 msgstr "Dirección inválida"
 
-#: ../gui/GameConqueror.py:710
-msgid "Open.."
-msgstr "Abrir.."
-
-#: ../gui/GameConqueror.py:730
-msgid "Save.."
-msgstr "Guardar.."
-
-#: ../gui/GameConqueror.py:957
+#: ../gui/GameConqueror.py:860
 msgid "Data type"
 msgstr "Tipo de dato"
 
-#: ../gui/GameConqueror.py:957
+#: ../gui/GameConqueror.py:860
 msgid "Other names"
 msgstr "Otros nombres"
 
+#: ../gui/GameConqueror.py:860 ../gui/cheatlist.py:212
+msgid "Description"
+msgstr "Descripción"
+
 #. from the lowest signed to the highest unsigned number
-#: ../gui/GameConqueror.py:963
+#: ../gui/GameConqueror.py:866
 #, python-format
 msgid "%s to %s"
 msgstr "de %s a %s"
 
-#: ../gui/GameConqueror.py:1341
+#: ../gui/GameConqueror.py:1115
 #, python-format
 msgid "Cannot save the settings: %s"
 msgstr "No se puede guardar la configuración: %s"
 
-#: ../gui/GameConqueror.py:1357
+#: ../gui/GameConqueror.py:1131
 #, python-format
 msgid "Scan %d"
 msgstr "Escaneo %d"
 
-#: ../gui/GameConqueror.py:1420
+#: ../gui/GameConqueror.py:1194
 msgid "Tab name:"
 msgstr "Nombre de la pestaña:"
 
-#: ../gui/GameConqueror.py:1440
+#: ../gui/GameConqueror.py:1214
 #, python-format
 msgid "Close \"%s\"? Its matches will be lost."
 msgstr "¿Cerrar \"%s\"? Se perderán sus resultados."
 
-#: ../gui/GameConqueror.py:1561 ../gui/misc.py:192
+#: ../gui/GameConqueror.py:1335 ../gui/autoasm.py:538 ../gui/misc.py:192
 #, python-format
 msgid "%s is too bulky for %s"
 msgstr "%s es muy grande para %s"
 
-#: ../gui/GameConqueror.py:1569 ../gui/misc.py:80 ../gui/misc.py:86
-#: ../gui/misc.py:153 ../gui/misc.py:160 ../gui/misc.py:168
+#: ../gui/GameConqueror.py:1343 ../gui/autoasm.py:524 ../gui/misc.py:80
+#: ../gui/misc.py:86 ../gui/misc.py:153 ../gui/misc.py:160 ../gui/misc.py:168
+#: ../gui/target.py:90
 #, python-format
 msgid "Bad value: %s"
 msgstr "Mal valor: %s"
 
-#: ../gui/GameConqueror.py:1571
+#: ../gui/GameConqueror.py:1345
 #, python-format
 msgid "Number of bytes that must be entered: %d"
 msgstr "Número de bytes que se deben introducir: %d"
 
-#: ../gui/GameConqueror.py:1577
+#: ../gui/GameConqueror.py:1351
 msgid "Unknown architecture, you may report to developers"
 msgstr "Arquitectura desconocida, puede reportarlo a los desarrolladores"
 
-#: ../gui/GameConqueror.py:1600 ../gui/GameConqueror.py:1831
+#: ../gui/GameConqueror.py:1374 ../gui/GameConqueror.py:1602
+#: ../gui/cheatlist.py:112
 msgid ""
 "Cannot retrieve memory maps of that process, maybe it has exited (crashed), "
 "or you don't have enough privileges"
@@ -801,78 +776,82 @@ msgstr ""
 "(crasheado), o no tienes suficientes privilegios"
 
 #. not readable
-#: ../gui/GameConqueror.py:1611
+#: ../gui/GameConqueror.py:1385
 #, python-format
 msgid "Address %x is not readable"
 msgstr "Dirección %x no es legible"
 
-#: ../gui/GameConqueror.py:1614
+#: ../gui/GameConqueror.py:1388
 #, python-format
 msgid "Address %x is not valid"
 msgstr "Dirección %x no es válida"
 
-#: ../gui/GameConqueror.py:1623
+#: ../gui/GameConqueror.py:1397
 msgid "Cannot find a readable region"
 msgstr "No se puede encontrar una región legible"
 
-#: ../gui/GameConqueror.py:1628
+#: ../gui/GameConqueror.py:1402
 msgid "Cannot read memory"
 msgstr "No se puede leer memoria"
 
-#: ../gui/GameConqueror.py:1712
+#: ../gui/GameConqueror.py:1487
 msgid "Please enter a valid address."
 msgstr "Por favor ingrese una dirección válida."
 
-#: ../gui/GameConqueror.py:1715 ../gui/GameConqueror.py:1733
+#: ../gui/GameConqueror.py:1490 ../gui/GameConqueror.py:1508
 msgid "No Description"
 msgstr "Sin descripción"
 
-#: ../gui/GameConqueror.py:1745
+#: ../gui/GameConqueror.py:1516
 msgid "Process"
 msgstr "Proceso"
 
-#: ../gui/GameConqueror.py:1760
+#: ../gui/GameConqueror.py:1531
 msgid "User"
 msgstr "Usuario"
 
-#: ../gui/GameConqueror.py:1969
+#: ../gui/GameConqueror.py:1739
 msgid "The start address is above the stop address."
 msgstr "La dirección de inicio es mayor que la dirección de fin."
 
-#: ../gui/GameConqueror.py:1992
+#: ../gui/GameConqueror.py:1762
 #, python-format
 msgid "Regions: %s (%s)"
 msgstr "Regiones: %s (%s)"
 
-#: ../gui/GameConqueror.py:1996
+#: ../gui/GameConqueror.py:1766
 msgid "Invalid range"
 msgstr "Rango inválido"
 
-#: ../gui/GameConqueror.py:2028
+#: ../gui/GameConqueror.py:1798
 msgid "Not readable"
 msgstr "No legible"
 
-#: ../gui/GameConqueror.py:2048
+#: ../gui/GameConqueror.py:1818
 msgid "Size"
 msgstr "Tamaño"
 
-#: ../gui/GameConqueror.py:2051
+#: ../gui/GameConqueror.py:1820 ../gui/cheatlist.py:217
+msgid "Type"
+msgstr "Tipo"
+
+#: ../gui/GameConqueror.py:1821
 msgid "Access"
 msgstr "Acceso"
 
-#: ../gui/GameConqueror.py:2052
+#: ../gui/GameConqueror.py:1822
 msgid "Status"
 msgstr "Estado"
 
-#: ../gui/GameConqueror.py:2053
+#: ../gui/GameConqueror.py:1823
 msgid "File"
 msgstr "Archivo"
 
-#: ../gui/GameConqueror.py:2062
+#: ../gui/GameConqueror.py:1832
 msgid "Choose region"
 msgstr "Elegir región"
 
-#: ../gui/GameConqueror.py:2071
+#: ../gui/GameConqueror.py:1841
 msgid ""
 "These are the regions of the current search scope. If you select several of "
 "them, the range goes from the first one to the last one."
@@ -880,7 +859,7 @@ msgstr ""
 "Estas son las regiones del área de búsqueda actual. Si selecciona varias, el "
 "rango va desde la primera hasta la última."
 
-#: ../gui/GameConqueror.py:2114
+#: ../gui/GameConqueror.py:1884
 msgid ""
 "There is no memory to scan. Check the search scope, the address range, and "
 "whether the process is still running."
@@ -888,12 +867,12 @@ msgstr ""
 "No hay memoria para escanear. Compruebe el área de búsqueda, el rango de "
 "direcciones y si el proceso sigue en ejecución."
 
-#: ../gui/GameConqueror.py:2172
+#: ../gui/GameConqueror.py:1954
 #, python-format
 msgid "Found: %s"
 msgstr "Encontrado: %s"
 
-#: ../gui/GameConqueror.py:2320
+#: ../gui/GameConqueror.py:2104
 msgid ""
 "Version of scanmem mismatched, you may encounter problems. Please make sure "
 "you are using the same version of GameConqueror as scanmem."
@@ -901,21 +880,338 @@ msgstr ""
 "Versión de scanmem incorrecta, puede encontrar problemas. Por favor "
 "asegúrese de estar usando la misma versión de GameConqueror que scanmem."
 
-#: ../gui/GameConqueror.py:2326
+#: ../gui/GameConqueror.py:2110
 msgid "A GUI for scanmem, a game hacking tool"
 msgstr "Una interfaz para scanmem, una herramienta para hackear juegos"
 
-#: ../gui/GameConqueror.py:2327
+#: ../gui/GameConqueror.py:2111
 msgid "Report bugs to "
 msgstr "Reportar bugs a "
 
-#: ../gui/GameConqueror.py:2329
+#: ../gui/GameConqueror.py:2113
 msgid "prefill the search box"
 msgstr "pre-llenar la caja de búsqueda"
 
-#: ../gui/GameConqueror.py:2331
+#: ../gui/GameConqueror.py:2115
 msgid "PID of the process"
 msgstr "PID del proceso"
+
+#: ../gui/autoasm.py:54
+#, python-format
+msgid "Line %d: %s"
+msgstr "Línea %d: %s"
+
+#: ../gui/autoasm.py:124
+#, python-format
+msgid "There is more than one section %s"
+msgstr "Hay más de una sección %s"
+
+#: ../gui/autoasm.py:131
+#, python-format
+msgid "The script has no section %s"
+msgstr "El script no tiene la sección %s"
+
+#: ../gui/autoasm.py:193
+#, python-format
+msgid "The address of a label cannot be used here: %s"
+msgstr "La dirección de una etiqueta no se puede usar aquí: %s"
+
+#: ../gui/autoasm.py:220 ../gui/autoasm.py:392 ../gui/ctlua.py:1049
+#: ../gui/ctlua.py:1062
+#, python-format
+msgid "Game Conqueror does not support %s"
+msgstr "Game Conqueror no admite %s"
+
+#: ../gui/autoasm.py:225
+msgid "Lua is not available here"
+msgstr "Lua no está disponible aquí"
+
+#: ../gui/autoasm.py:262
+#, python-format
+msgid "There is no label @@ for %s"
+msgstr "No hay ninguna etiqueta @@ para %s"
+
+#: ../gui/autoasm.py:301
+#, python-format
+msgid "Bad element of a structure: %s"
+msgstr "Elemento de estructura no válido: %s"
+
+#: ../gui/autoasm.py:303
+#, python-format
+msgid "The structure %s has no end"
+msgstr "La estructura %s no tiene final"
+
+#: ../gui/autoasm.py:331 ../gui/autoasm.py:555 ../gui/autoasm.py:560
+#: ../gui/autoasm.py:571
+#, python-format
+msgid "Bad size: %s"
+msgstr "Tamaño no válido: %s"
+
+#: ../gui/autoasm.py:348 ../gui/autoasm.py:389 ../gui/autoasm.py:568
+#, python-format
+msgid "Wrong number of arguments: %s"
+msgstr "Número de argumentos incorrecto: %s"
+
+#: ../gui/autoasm.py:375
+#, python-format
+msgid ""
+"The program does not have the code that this script changes. Probably it is "
+"for another version of the program, or the code is already changed. Not "
+"found: %s"
+msgstr ""
+"El programa no tiene el código que este script modifica. Probablemente es "
+"para otra versión del programa, o el código ya está modificado. No "
+"encontrado: %s"
+
+#: ../gui/autoasm.py:396 ../gui/autoasm.py:401 ../gui/autoasm.py:414
+#, python-format
+msgid "Bad name: %s"
+msgstr "Nombre no válido: %s"
+
+#: ../gui/autoasm.py:408 ../gui/autoasm.py:505
+#, python-format
+msgid "%s is defined more than once"
+msgstr "%s está definido más de una vez"
+
+#: ../gui/autoasm.py:428
+#, python-format
+msgid ""
+"The memory at %s is not as expected. The script is for another version of "
+"the program."
+msgstr ""
+"La memoria en %s no es la esperada. El script es para otra versión del "
+"programa."
+
+#: ../gui/autoasm.py:514
+#, python-format
+msgid "These labels are declared but not defined: %s"
+msgstr "Estas etiquetas están declaradas pero no definidas: %s"
+
+#: ../gui/autoasm.py:574 ../gui/autoasm.py:606
+#, python-format
+msgid "Cannot read the memory at %s"
+msgstr "No se puede leer la memoria en %s"
+
+#: ../gui/autoasm.py:581
+#, python-format
+msgid "Unknown command: %s"
+msgstr "Comando desconocido: %s"
+
+#: ../gui/autoasm.py:597
+msgid "reassemble needs the library capstone"
+msgstr "reassemble necesita la biblioteca capstone"
+
+#: ../gui/autoasm.py:637
+#, python-format
+msgid ""
+"Unknown name: %s. The section [DISABLE] only knows the names that [ENABLE] "
+"has registered with registersymbol."
+msgstr ""
+"Nombre desconocido: %s. La sección [DISABLE] solo conoce los nombres que "
+"[ENABLE] ha registrado con registersymbol."
+
+#: ../gui/autoasm.py:640
+msgid ""
+"There is no address for this code. Add one before it, e.g. \"game.exe+123:\""
+msgstr ""
+"No hay dirección para este código. Añada una antes, p. ej. \"game.exe+123:\""
+
+#: ../gui/autoasm.py:659
+msgid "The addresses of the labels depend on each other"
+msgstr "Las direcciones de las etiquetas dependen unas de otras"
+
+#: ../gui/autoasm.py:667
+#, python-format
+msgid "%s is too small, it needs %d bytes"
+msgstr "%s es demasiado pequeño, necesita %d bytes"
+
+#: ../gui/autoasm.py:672
+#, python-format
+msgid "The memory at %X is not accessible"
+msgstr "No se puede acceder a la memoria en %X"
+
+#: ../gui/autoasm.py:697 ../gui/autoasm.py:739 ../gui/target.py:285
+#, python-format
+msgid "Unknown name: %s"
+msgstr "Nombre desconocido: %s"
+
+#: ../gui/cheatlist.py:210
+msgid "Lock"
+msgstr "Bloqueo"
+
+#: ../gui/cheatlist.py:250
+msgid "Copy address"
+msgstr "Copiar dirección"
+
+#: ../gui/cheatlist.py:251
+msgid "Change address..."
+msgstr "Cambiar dirección..."
+
+#: ../gui/cheatlist.py:252
+msgid "Edit script..."
+msgstr "Editar script..."
+
+#: ../gui/cheatlist.py:254
+msgid "New script..."
+msgstr "Nuevo script..."
+
+#: ../gui/cheatlist.py:255 ../gui/cheatlist.py:718
+msgid "New group"
+msgstr "Nuevo grupo"
+
+#: ../gui/cheatlist.py:256
+msgid "Lua code of the table..."
+msgstr "Código Lua de la tabla..."
+
+#: ../gui/cheatlist.py:258
+msgid "Remove this entry"
+msgstr "Eliminar esta dirección"
+
+#: ../gui/cheatlist.py:444
+msgid "Script"
+msgstr "Script"
+
+#: ../gui/cheatlist.py:626
+#, python-format
+msgid "The value of \"%s\" is not accessible."
+msgstr "No se puede acceder al valor de \"%s\"."
+
+#: ../gui/cheatlist.py:662
+msgid "Change address"
+msgstr "Cambiar dirección"
+
+#: ../gui/cheatlist.py:671
+msgid ""
+"The address can be a hexadecimal number, a symbol of a script or a place in "
+"a file such as game.exe+1A2B. Offsets make it a pointer. The first offset is "
+"added to the pointer at the address, the second one to the pointer that is "
+"found there. Separate them with commas."
+msgstr ""
+"La dirección puede ser un número hexadecimal, un símbolo de un script o un "
+"lugar en un archivo como game.exe+1A2B. Los desplazamientos la convierten en "
+"un puntero. El primero se suma al puntero que hay en la dirección y el "
+"segundo al puntero que se encuentra allí. Sepárelos con comas."
+
+#: ../gui/cheatlist.py:676
+msgid "Offsets"
+msgstr "Desplazamientos"
+
+#: ../gui/cheatlist.py:677
+msgid "Result"
+msgstr "Resultado"
+
+#: ../gui/cheatlist.py:721
+msgid "New script"
+msgstr "Nuevo script"
+
+#: ../gui/cheatlist.py:737
+msgid "Disable the script before you change it."
+msgstr "Desactive el script antes de modificarlo."
+
+#: ../gui/cheatlist.py:750
+msgid "Lua code of the table"
+msgstr "Código Lua de la tabla"
+
+#: ../gui/cheatlist.py:922
+#, python-format
+msgid "Internal error: %r"
+msgstr "Error interno: %r"
+
+#: ../gui/cheatlist.py:996
+msgid "Some scripts are still enabled. Do you want to disable them first?"
+msgstr "Algunos scripts siguen activados. ¿Quiere desactivarlos primero?"
+
+#: ../gui/cheatlist.py:999
+msgid "_Leave enabled"
+msgstr "_Dejar activados"
+
+#: ../gui/cheatlist.py:1000
+msgid "_Disable"
+msgstr "_Desactivar"
+
+#: ../gui/cheatlist.py:1046
+msgid ""
+"The Lua code of this table is not run. The entries can still be used, except "
+"for scripts that need the code."
+msgstr ""
+"El código Lua de esta tabla no se ejecuta. Las entradas se pueden usar "
+"igualmente, excepto los scripts que necesitan el código."
+
+#: ../gui/cheatlist.py:1051
+msgid "This table has Lua code. Do you want to run it?"
+msgstr "Esta tabla tiene código Lua. ¿Quiere ejecutarlo?"
+
+#: ../gui/cheatlist.py:1052
+#, python-format
+msgid "It only uses functions that Game Conqueror allows: %s"
+msgstr "Solo usa funciones que Game Conqueror permite: %s"
+
+#: ../gui/cheatlist.py:1090
+msgid "Cheat lists and tables"
+msgstr "Listas y tablas de trucos"
+
+#: ../gui/cheatlist.py:1090 ../gui/cheatlist.py:1096
+msgid "All files"
+msgstr "Todos los archivos"
+
+#: ../gui/cheatlist.py:1111
+msgid "Open..."
+msgstr "Abrir.."
+
+#: ../gui/cheatlist.py:1125
+#, python-format
+msgid "Cannot open the file: %s"
+msgstr "No se puede abrir el archivo: %s"
+
+#: ../gui/cheatlist.py:1131
+msgid "The cheat list is not empty. Do you want to replace it?"
+msgstr "La lista de trucos no está vacía. ¿Quiere reemplazarla?"
+
+#: ../gui/cheatlist.py:1133
+msgid "_Add to it"
+msgstr "_Añadir a ella"
+
+#: ../gui/cheatlist.py:1134
+msgid "_Replace"
+msgstr "_Reemplazar"
+
+#: ../gui/cheatlist.py:1179
+msgid "This is not a cheat list."
+msgstr "Esto no es una lista de trucos."
+
+#: ../gui/cheatlist.py:1198
+msgid "Save..."
+msgstr "Guardar.."
+
+#: ../gui/cheatlist.py:1213
+msgid ""
+"A list with groups, scripts or pointers can only be saved as a cheat table. "
+"Please choose a name that ends with .ct."
+msgstr ""
+"Una lista con grupos, scripts o punteros solo se puede guardar como tabla de "
+"trucos. Elija un nombre que termine en .ct."
+
+#: ../gui/cheatlist.py:1217
+#, python-format
+msgid "Cannot save the file: %s"
+msgstr "No se puede guardar el archivo: %s"
+
+#: ../gui/cheattable.py:121
+msgid "This table has too many levels."
+msgstr "Esta tabla tiene demasiados niveles."
+
+#: ../gui/cheattable.py:259
+msgid "This file is too large."
+msgstr "Este archivo es demasiado grande."
+
+#: ../gui/cheattable.py:264 ../gui/cheattable.py:270
+msgid "This is not a cheat table."
+msgstr "Esto no es una tabla de trucos."
+
+#: ../gui/cheattable.py:268
+#, python-format
+msgid "This file is damaged or is not a cheat table: %s"
+msgstr "Este archivo está dañado o no es una tabla de trucos: %s"
 
 #: ../gui/codeview.py:71
 msgid "Bytes"
@@ -932,6 +1228,144 @@ msgstr "Comentario"
 #: ../gui/codeview.py:101
 msgid "Install the library capstone (version 4 or 5) to see the opcodes."
 msgstr "Instale la biblioteca capstone (versión 4 o 5) para ver los opcodes."
+
+#: ../gui/ctlua.py:57
+#, python-format
+msgid "Lua, line %d: %s"
+msgstr "Lua, línea %d: %s"
+
+#: ../gui/ctlua.py:57
+#, python-format
+msgid "Lua: %s"
+msgstr "Lua: %s"
+
+#: ../gui/ctlua.py:84
+#, python-format
+msgid "Bad character in a text: %s"
+msgstr "Carácter no válido en un texto: %s"
+
+#: ../gui/ctlua.py:95
+#, python-format
+msgid "This is not valid: %s"
+msgstr "Esto no es válido: %s"
+
+#: ../gui/ctlua.py:103
+msgid "The text has no end"
+msgstr "El texto no tiene final"
+
+#: ../gui/ctlua.py:150
+msgid "Unexpected end"
+msgstr "Final inesperado"
+
+#: ../gui/ctlua.py:150 ../gui/ctlua.py:752
+#, python-format
+msgid "Unexpected %s"
+msgstr "Inesperado: %s"
+
+#: ../gui/ctlua.py:166 ../gui/ctlua.py:750 ../gui/ctlua.py:1090
+msgid "Too many levels"
+msgstr "Demasiados niveles"
+
+#: ../gui/ctlua.py:717
+#, python-format
+msgid "%s (line %d)"
+msgstr "%s (línea %d)"
+
+#: ../gui/cheatlist.py
+msgid "Error:"
+msgstr "Error:"
+
+#: ../gui/cheatlist.py
+msgid "Command:"
+msgstr "Comando:"
+
+#: ../gui/cheatlist.py
+msgid "Line:"
+msgstr "Línea:"
+
+#: ../gui/ctlua.py
+#, python-format
+msgid "There is no label %s"
+msgstr "No hay ninguna etiqueta %s"
+
+#: ../gui/cheatlist.py
+#, python-format
+msgid "%s and %d more"
+msgstr "%s y %d más"
+
+#: ../gui/cheatlist.py
+msgid "Unsupported unsafe command."
+msgstr "Comando no seguro no admitido."
+
+#: ../gui/ctlua.py:719
+#, python-format
+msgid "This code is not run because Game Conqueror does not support: %s"
+msgstr "Este código no se ejecuta porque Game Conqueror no admite: %s"
+
+#: ../gui/ctlua.py:768
+msgid "The code was stopped because it takes too long"
+msgstr "El código se ha detenido porque tarda demasiado"
+
+#: ../gui/ctlua.py:773
+msgid "The code was stopped because it needs too much memory"
+msgstr "El código se ha detenido porque necesita demasiada memoria"
+
+#: ../gui/ctlua.py:825 ../gui/ctlua.py:829 ../gui/ctlua.py:968
+#: ../gui/ctlua.py:1008 ../gui/ctlua.py:1569
+msgid "This needs a number"
+msgstr "Aquí se necesita un número"
+
+#: ../gui/ctlua.py:965
+#, python-format
+msgid "%s has no length"
+msgstr "%s no tiene longitud"
+
+#: ../gui/ctlua.py:979
+msgid "This needs a whole number"
+msgstr "Aquí se necesita un número entero"
+
+#: ../gui/ctlua.py:989
+#, python-format
+msgid "%s cannot be joined to a text"
+msgstr "%s no se puede unir a un texto"
+
+#: ../gui/ctlua.py:996
+#, python-format
+msgid "%s and %s cannot be compared"
+msgstr "%s y %s no se pueden comparar"
+
+#: ../gui/ctlua.py:1027
+msgid "Division by zero"
+msgstr "División por cero"
+
+#: ../gui/ctlua.py:1050 ../gui/ctlua.py:1065
+#, python-format
+msgid "%s has no member %s"
+msgstr "%s no tiene el miembro %s"
+
+#: ../gui/ctlua.py:1055
+msgid "This cannot be changed"
+msgstr "Esto no se puede modificar"
+
+#: ../gui/ctlua.py:1081 ../gui/ctlua.py:1350 ../gui/ctlua.py:1452
+#: ../gui/ctlua.py:1482 ../gui/ctlua.py:1599 ../gui/ctlua.py:1618
+#: ../gui/ctlua.py:1663 ../gui/ctlua.py:1672 ../gui/ctlua.py:1722
+msgid "Wrong arguments"
+msgstr "Argumentos incorrectos"
+
+#: ../gui/ctlua.py:1088
+#, python-format
+msgid "%s is not a function"
+msgstr "%s no es una función"
+
+#: ../gui/ctlua.py:1117
+#, python-format
+msgid "Bad pattern: %s"
+msgstr "Patrón no válido: %s"
+
+#: ../gui/ctlua.py:1342
+msgid "There are too many timers"
+msgstr "Hay demasiados temporizadores"
 
 #: ../gui/misc.py:62 ../gui/misc.py:134 ../gui/misc.py:140
 msgid "No value provided"
@@ -951,6 +1385,141 @@ msgstr "%s no es un entero"
 #, python-format
 msgid "Cannot locate item: %s"
 msgstr "No puede encontrar item: %s"
+
+#: ../gui/scripteditor.py:27
+msgid "Sections"
+msgstr "Secciones"
+
+#: ../gui/scripteditor.py:33
+msgid "Code injection"
+msgstr "Inyección de código"
+
+#: ../gui/scripteditor.py:111
+msgid "Insert template"
+msgstr "Insertar plantilla"
+
+#: ../gui/scripteditor.py:113
+msgid "Check syntax"
+msgstr "Comprobar sintaxis"
+
+#: ../gui/scripteditor.py:113
+msgid "_Save"
+msgstr "_Guardar"
+
+#: ../gui/scripteditor.py:179
+msgid "No errors found."
+msgstr "No se han encontrado errores."
+
+#: ../gui/scripteditor.py:186
+msgid "The text has an error. Do you want to save it anyway?"
+msgstr "El texto tiene un error. ¿Quiere guardarlo de todos modos?"
+
+#: ../gui/scripteditor.py:213
+msgid "Close without saving the changes?"
+msgstr "¿Cerrar sin guardar los cambios?"
+
+#: ../gui/target.py:100 ../gui/target.py:128
+#, python-format
+msgid "Bad address: %s"
+msgstr "Dirección no válida: %s"
+
+#: ../gui/target.py:181
+#, python-format
+msgid "Bad array of bytes: %s"
+msgstr "Matriz de bytes no válida: %s"
+
+#: ../gui/target.py:212
+msgid "Code can only be changed in x86 programs on 64-bit Linux."
+msgstr ""
+"El código solo se puede modificar en programas x86 en Linux de 64 bits."
+
+#: ../gui/target.py:213
+msgid ""
+"Cannot attach to the process. Maybe it has exited, or another program is "
+"debugging it."
+msgstr ""
+"No se puede acceder al proceso. Quizás ha terminado, u otro programa lo está "
+"depurando."
+
+#: ../gui/target.py:214
+msgid "No thread of the process can allocate memory now. Please try again."
+msgstr ""
+"Ningún hilo del proceso puede reservar memoria ahora. Inténtelo de nuevo."
+
+#: ../gui/target.py:215
+msgid "There is no free memory close enough to the code of the program."
+msgstr "No hay memoria libre lo bastante cerca del código del programa."
+
+#: ../gui/target.py:216
+msgid "The process cannot allocate memory."
+msgstr "El proceso no puede reservar memoria."
+
+#: ../gui/target.py:217
+msgid "The program is always executing the code to change. Please try again."
+msgstr ""
+"El programa siempre está ejecutando el código que se va a modificar. "
+"Inténtelo de nuevo."
+
+#: ../gui/target.py:218
+msgid "The memory to change is not accessible."
+msgstr "No se puede acceder a la memoria que se va a modificar."
+
+#: ../gui/target.py:257
+#, python-format
+msgid "Cannot read the pointer at %X."
+msgstr "No se puede leer el puntero en %X."
+
+#: ../gui/target.py:383
+#, python-format
+msgid "The program has not loaded %s."
+msgstr "El programa no ha cargado %s."
+
+#: ../gui/x86asm.py:601 ../gui/x86asm.py:696 ../gui/x86asm.py:994
+#, python-format
+msgid "Bad operand: %s"
+msgstr "Operando no válido: %s"
+
+#: ../gui/x86asm.py:786
+#, python-format
+msgid "The address %X is out of reach"
+msgstr "La dirección %X está fuera de alcance"
+
+#: ../gui/x86asm.py:791
+msgid "This register cannot be used as an index"
+msgstr "Este registro no se puede usar como índice"
+
+#: ../gui/x86asm.py:794
+msgid "The registers of an address must have the same size"
+msgstr "Los registros de una dirección deben tener el mismo tamaño"
+
+#: ../gui/x86asm.py:826 ../gui/x86asm.py:850 ../gui/x86asm.py:890
+msgid "This instruction does not exist in this kind of program"
+msgstr "Esta instrucción no existe en este tipo de programa"
+
+#: ../gui/x86asm.py:892
+msgid "ah, bh, ch, and dh cannot be used in this instruction"
+msgstr "ah, bh, ch y dh no se pueden usar en esta instrucción"
+
+#. there is probably a longer form
+#: ../gui/x86asm.py:921
+#, python-format
+msgid "The jump to %X is too far"
+msgstr "El salto a %X es demasiado largo"
+
+#: ../gui/x86asm.py:953
+#, python-format
+msgid "Unknown instruction: %s"
+msgstr "Instrucción desconocida: %s"
+
+#: ../gui/x86asm.py:962
+#, python-format
+msgid "The operands do not fit this instruction: %s"
+msgstr "Los operandos no son válidos para esta instrucción: %s"
+
+#: ../gui/x86asm.py:987
+#, python-format
+msgid "The jump is too far: %s"
+msgstr "El salto es demasiado largo: %s"
 
 #: ../gui/org.scanmem.gameconqueror.desktop.in.h:1
 #: ../gui/org.scanmem.gameconqueror.metainfo.xml.in.h:1
@@ -1011,9 +1580,6 @@ msgstr "... muchas a completar"
 
 #~ msgid "Memory editor configuration"
 #~ msgstr "Configuración del editor de memoria"
-
-#~ msgid "_Save"
-#~ msgstr "_Guardar"
 
 #~ msgid "Enter address to view"
 #~ msgstr "Ingrese dirección para ver"

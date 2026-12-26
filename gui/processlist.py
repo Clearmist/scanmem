@@ -27,6 +27,7 @@ from gi.repository import Gtk
 from gi.repository import GdkPixbuf
 from gi.repository import GLib
 
+import misc
 import peicon
 
 OWN_DESKTOP_ID = 'org.scanmem.gameconqueror'
@@ -47,20 +48,10 @@ WINDOWS_EXE = re.compile(r'\.exe$', re.IGNORECASE)
 WINDOWS_SYSTEM_DIR = re.compile(r'(\\\\\?\\)?[a-z]:\\windows\\', re.IGNORECASE)
 
 
-# The home of the user who started us, also if that was done through pkexec or sudo
-def _get_user_home():
-    if os.geteuid() == 0:
-        for name in ('PKEXEC_UID', 'SUDO_UID'):
-            try:
-                return pwd.getpwuid(int(os.environ[name])).pw_dir
-            except (KeyError, ValueError):
-                pass
-    return GLib.get_home_dir()
-
-# The data directories of that user and of the system, most important first.
+# The data directories of the user who started us and of the system, most important first.
 # pkexec clears the environment, which has some of them.
 def _get_data_dirs():
-    user_data = os.path.join(_get_user_home(), '.local', 'share')
+    user_data = os.path.join(misc.get_user_home(), '.local', 'share')
     dirs = [GLib.get_user_data_dir(), user_data, os.path.join(user_data, 'flatpak/exports/share')]
     dirs += GLib.get_system_data_dirs()
     dirs += ['/var/lib/flatpak/exports/share', '/var/lib/snapd/desktop']
@@ -205,6 +196,30 @@ def read_cmdline(pid):
         return Process(pid).cmdline
     except ProcessLookupError:
         return ''
+
+def find_process(name):
+    """
+    Returns the PID of the program with the file name `name`, or None. Launchers have it in their
+    arguments, but do not count.
+    """
+    name = _split_exe(name).lower()
+    pids = sorted((int(i) for i in os.listdir('/proc') if i.isdigit()), reverse=True)
+    for pid in pids:
+        # this is much faster than to read everything about all processes
+        if name not in (_read_file(pid, 'cmdline', 4096) + _read_file(pid, 'comm')).lower() \
+                and not (len(name) > 15 and name[:15] == _read_file(pid, 'comm').strip().lower()):
+            continue
+        try:
+            process = Process(pid)
+        except ProcessLookupError:
+            continue
+        if process.windows_name:
+            names = [process.windows_exe or '', process.windows_name + '.exe']
+        else:
+            names = [process.exe]
+        if name in [_split_exe(i).lower() for i in names]:
+            return pid
+    return None
 
 class Process():
     """
@@ -416,7 +431,7 @@ class IconLoader():
         self.cache = {}
         self.theme = Gtk.IconTheme.get_default()
         known = self.theme.get_search_path()
-        paths = [os.path.join(_get_user_home(), '.icons')]
+        paths = [os.path.join(misc.get_user_home(), '.icons')]
         paths += [os.path.join(d, 'icons') for d in _get_data_dirs()]
         for path in paths:
             if path not in known:

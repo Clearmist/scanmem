@@ -2,7 +2,8 @@ SUBDIRS = icons
 
 gameconquerordir=$(datadir)/gameconqueror
 python_PYTHON = scanmem.py consts.py misc.py hexview.py codeview.py disasm.py \
-                peicon.py processlist.py GameConqueror.py
+                peicon.py processlist.py target.py x86asm.py autoasm.py \
+                cheattable.py ctlua.py scripteditor.py cheatlist.py GameConqueror.py
 pythondir = $(gameconquerordir)
 dist_bin_SCRIPTS = gameconqueror
 dist_gameconqueror_DATA = GameConqueror.ui GameConqueror_128x128.png \

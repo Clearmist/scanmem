@@ -1,8 +1,15 @@
 [type: gettext/glade]gui/GameConqueror.ui
 gui/GameConqueror.py
+gui/autoasm.py
+gui/cheatlist.py
+gui/cheattable.py
 gui/codeview.py
+gui/ctlua.py
 gui/hexview.py
 gui/misc.py
+gui/scripteditor.py
+gui/target.py
+gui/x86asm.py
 gui/org.scanmem.gameconqueror.desktop.in
 gui/org.freedesktop.gameconqueror.policy.in.in
 gui/org.scanmem.gameconqueror.metainfo.xml.in

@@ -25,6 +25,7 @@ lib_LTLIBRARIES = libscanmem.la
 libscanmem_la_includedir = $(includedir)/scanmem
 
 libscanmem_la_include_HEADERS = commands.h \
+    inject.h \
     list.h \
     maps.h \
     scanmem.h \
@@ -38,6 +39,7 @@ libscanmem_la_SOURCES = commands.c \
     ptrace.c \
     handlers.h \
     handlers.c \
+    inject.c \
     interrupt.h \
     interrupt.c \
     licence.h \

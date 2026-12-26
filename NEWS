@@ -38,6 +38,8 @@ Library
 * A next scan that fails to attach to the target no longer loses the matches
 * sm_read_scanned_values() reads the values that matches had during the last scan
 * sm_get_region_read_states() tells which regions the first scan could not read
+* sm_target_alloc(), sm_target_free(), sm_target_protect() and sm_target_patch()
+  add memory to an x86 process and change its code while all threads are stopped
 * The matches kept for scan undo are compressed if liblz4 is available
   (optional, see --without-lz4)
 * Scans for an exact value are several times faster if few addresses match. They
@@ -80,5 +82,17 @@ GUI
   it was opened for is highlighted, and edited values are shown in red until they
   have been written
 * Values of unsigned types in the cheat list can be changed and locked
+* Cheat tables of Cheat Engine (*.ct) can be opened, used and saved. The cheat list
+  shows their groups, scripts and pointers as a tree. This works for native programs
+  and with any version of Wine or Proton on x86. See gui/README.md for what is supported
+* Scripts can be written and edited in a new window that checks their syntax
+* The Lua code of cheat tables runs in a small interpreter that can only use the
+  cheat list and the memory of the game, after asking the user
+* Entries of the cheat list whose address cannot be read recover when it is valid
+  again, e.g. after a level was loaded
+* Errors while opening or saving a cheat list are shown
+* The dialogs to open and save a cheat list start in the home directory of the user
+  who started Game Conqueror. They have shortcuts to the folders of that user, e.g.
+  Documents and Downloads, instead of those of root
 * Georgian translation (#426)
 * Ukrainian translation and completing the Japanese translation

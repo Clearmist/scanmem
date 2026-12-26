@@ -50,7 +50,13 @@ class Scanmem():
         'sm_read_scanned_values' : (None, ctypes.c_size_t,
                                     ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_size_t),
                                     ctypes.c_char_p, ctypes.POINTER(ctypes.c_bool)),
-        'sm_get_region_read_states' : (ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint8))
+        'sm_get_region_read_states' : (ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint8)),
+        'sm_target_alloc' : (ctypes.c_int, ctypes.c_int32, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_size_t,
+                             ctypes.c_int, ctypes.POINTER(ctypes.c_uint64)),
+        'sm_target_free' : (ctypes.c_int, ctypes.c_int32, ctypes.c_uint64, ctypes.c_size_t),
+        'sm_target_protect' : (ctypes.c_int, ctypes.c_int32, ctypes.c_uint64, ctypes.c_size_t, ctypes.c_int),
+        'sm_target_patch' : (ctypes.c_int, ctypes.c_int32, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint64),
+                             ctypes.POINTER(ctypes.c_size_t), ctypes.c_char_p)
     }
 
     def __init__(self, libpath='libscanmem.so'):
@@ -199,6 +205,33 @@ class Scanmem():
         Frees resources allocated by libscanmem, should be called before disposing of this instance
         """
         self._lib.sm_cleanup()
+
+    # The next functions return a number of inject_result_t in inject.h, which is 0
+    # for success. target.py has a message for each.
+    def target_alloc(self, pid, near, limit, size, prot):
+        """
+        Allocates memory in a process. Returns (result, address).
+        `near` and `limit` can be 0.
+        """
+        address = ctypes.c_uint64()
+        result = self._lib.sm_target_alloc(pid, near, limit, size, prot, ctypes.byref(address))
+        return result, address.value
+
+    def target_free(self, pid, address, size):
+        return self._lib.sm_target_free(pid, address, size)
+
+    def target_protect(self, pid, address, size, prot):
+        return self._lib.sm_target_protect(pid, address, size, prot)
+
+    def target_patch(self, pid, blocks):
+        """
+        Writes a list of (address, bytes) while the process is stopped, also to code
+        """
+        count = len(blocks)
+        return self._lib.sm_target_patch(pid, count,
+                                         (ctypes.c_uint64 * count)(*(address for address, data in blocks)),
+                                         (ctypes.c_size_t * count)(*(len(data) for address, data in blocks)),
+                                         b''.join(data for address, data in blocks))
 
     def process_is_dead(self, pid):
         return self._lib.sm_process_is_dead(pid)

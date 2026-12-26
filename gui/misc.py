@@ -23,6 +23,7 @@ import bisect
 import glob
 import locale
 import os
+import pwd
 import re
 import struct
 import sys
@@ -31,6 +32,7 @@ import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk
 from gi.repository import Gdk
+from gi.repository import Gio
 from gi.repository import GLib
 
 # format a non-negative integer, e.g. 1234567 -> '1,234,567'
@@ -271,6 +273,20 @@ def has_dark_theme(widget):
     text = widget.get_style_context().get_color(Gtk.StateFlags.NORMAL)
     return 0.299 * text.red + 0.587 * text.green + 0.114 * text.blue > 0.5
 
+# return the color '#rrggbb' closest to `color` that can be read on a dark or a light background
+def get_readable_color(color, on_dark):
+    rgb = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    target = 1 if on_dark else 0
+    for _step in range(20):
+        # relative luminance, simplified; the backgrounds of themes are close to 0.04 and 0.95
+        luminance = sum(factor * value ** 2.2 for factor, value in zip((0.2126, 0.7152, 0.0722), rgb))
+        background = 0.04 if on_dark else 0.95
+        light, dark = max(luminance, background), min(luminance, background)
+        if (light + 0.05) / (dark + 0.05) >= 4.5 and (luminance > background) == on_dark:
+            break
+        rgb = [value + (target - value) * 0.1 for value in rgb]
+    return '#%02x%02x%02x' % tuple(round(value * 255) for value in rgb)
+
 # return by how many rows the scroll event `event` moves a view, and the rest of a row
 # that it did not move yet. Pass this as `rest` for the next event, at first it is 0
 def get_scroll_rows(event, rest, rows_per_step=3):
@@ -329,6 +345,73 @@ def _is_gtk_theme_installed(name):
 def _is_icon_theme_installed(name):
     return any(os.path.isfile(os.path.join(d, name, 'index.theme'))
                for d in Gtk.IconTheme.get_default().get_search_path())
+
+# return the home of the user who started us, also if that was done through pkexec or sudo
+def get_user_home():
+    if os.geteuid() == 0:
+        for name in ('PKEXEC_UID', 'SUDO_UID'):
+            try:
+                return pwd.getpwuid(int(os.environ[name])).pw_dir
+            except (KeyError, ValueError):
+                pass
+    return GLib.get_home_dir()
+
+# return the existing default folders in the home directory `home`, e.g. Documents
+# Their names depend on the language of the desktop, which saves them in a file.
+def get_default_folders(home):
+    names = {'DESKTOP': 'Desktop', 'DOCUMENTS': 'Documents', 'DOWNLOAD': 'Downloads',
+             'MUSIC': 'Music', 'PICTURES': 'Pictures', 'VIDEOS': 'Videos'}
+    folders = {key: os.path.join(home, name) for key, name in names.items()}
+    try:
+        with open(os.path.join(home, '.config', 'user-dirs.dirs'), encoding='utf-8') as f:
+            text = f.read()
+    except (OSError, ValueError):
+        text = ''
+    for key, in_home, path in re.findall(r'^\s*XDG_(\w+)_DIR\s*=\s*"(\$HOME(?=[/"]))?(/?.*)"\s*$', text, re.MULTILINE):
+        path = re.sub(r'\\(.)', r'\1', path)
+        if key in folders and (in_home or path.startswith('/')):
+            folders[key] = os.path.normpath(home + path if in_home else path)
+    # a folder that is the home directory itself is disabled
+    return [path for path in dict.fromkeys(folders.values())
+            if path != os.path.normpath(home) and os.path.isdir(path)]
+
+# open the Gtk.FileChooserDialog `dialog` in the home of the user who started us
+# As root, GTK only knows the folders of root. Show those of the user instead.
+def file_chooser_use_home(dialog):
+    home = get_user_home()
+    dialog.set_current_folder(home)
+    if home == GLib.get_home_dir():
+        return # GTK has the right folders already
+    folders = [home] + get_default_folders(home)
+    for path in folders:
+        try:
+            dialog.add_shortcut_folder(path)
+        except GLib.Error:
+            pass # the dialog works without it
+    order = {Gio.File.new_for_path(path).get_uri(): i for i, path in enumerate(folders)}
+
+    # recent files, home, desktop and bookmarks are those of root
+    # drives and other locations are not
+    def is_visible(row):
+        section = row.get_property('section-type')
+        return section not in (1, 4) or row.get_property('uri') in order # computer, bookmarks
+    # GTK adds the shortcuts in a random order
+    def get_sort_key(row):
+        return (row.get_property('section-type'), order.get(row.get_property('uri'), -1),
+                row.get_property('order-index'))
+    def compare(row1, row2):
+        key1, key2 = get_sort_key(row1), get_sort_key(row2)
+        return (key1 > key2) - (key1 < key2)
+
+    # GTK has no functions for this, so look for the list in the internal children
+    def set_up_list(child, in_sidebar):
+        in_sidebar = in_sidebar or isinstance(child, Gtk.PlacesSidebar)
+        if in_sidebar and isinstance(child, Gtk.ListBox):
+            child.set_filter_func(is_visible)
+            child.set_sort_func(compare)
+        elif isinstance(child, Gtk.Container):
+            child.forall(set_up_list, in_sidebar)
+    set_up_list(dialog, False)
 
 # values that could not be read have no number, they come first
 def _sort_number(string):
