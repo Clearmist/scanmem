@@ -16,7 +16,9 @@
 """
 
 import json
+import math
 import os
+import re
 import threading
 import traceback
 
@@ -30,19 +32,22 @@ from gi.repository import Pango
 
 import autoasm
 import ctlua
+import library
 import misc
 import processlist
-from cheattable import CheatTable, Entry, TableError, GROUP, SCRIPT, VALUE, write_file
+from cheattable import CheatTable, Entry, TableError, GROUP, MAX_LENGTH, SCRIPT, VALUE
+from pointerwindow import PointerWindow
 from scripteditor import ScriptEditor
-from target import Target, TargetError
+from target import Target, TargetError, format_pointer, is_module_address, is_plain_offset, is_pointer
 
 REFRESH_INTERVAL = 4 # look for new modules at every fourth update
 UNREADABLE = '??'
+LIST_VERSION = 2 # of the JSON files, 1 has arrays in 'cheat_list' and no metadata
 MAX_SHOWN_COMMANDS = 12 # in the message about unsupported commands
 MAX_MESSAGE_WIDTH = 60  # in characters
 
 # columns of the model
-COL_ACTIVE, COL_DESCRIPTION, COL_ADDRESS, COL_TYPE, COL_VALUE, COL_ENTRY = range(6)
+COL_ACTIVE, COL_DESCRIPTION, COL_ADDRESS, COL_TYPE, COL_VALUE, COL_NOTES, COL_ENTRY = range(7)
 
 NEW_SCRIPT = '''[ENABLE]
 
@@ -60,6 +65,61 @@ UNSUPPORTED_CSS = b"""
     padding: 4px 10px;
 }
 """
+
+
+class AddressForm():
+    """
+    The inputs for an address and its offsets, with the address that they lead to and an explanation
+
+    The widgets belong to the dialog that uses them.
+    """
+    def __init__(self, cheats, address_input, offsets_input, result, hint):
+        self._list = cheats
+        self.address_input = address_input
+        self.offsets_input = offsets_input
+        self.result = result
+        self.hint = hint
+        hint.set_text(_('The address can be a hexadecimal number, a symbol of a script, or a '
+                        'module-relative place in a file.\n\n'
+                        'Hexadecimal: 7F3A1B2C\n'
+                        'Symbol: playerBase\n'
+                        'Module-relative: game.exe+1A2B\n\n'
+                        'Adding offsets makes this a pointer. The first offset is added to the pointer at the '
+                        'address, the second offset to the pointer that is found there. Separate offsets with '
+                        'commas.'))
+        address_input.connect('changed', self.update)
+        offsets_input.connect('changed', self.update)
+        self.update()
+
+    def get_input(self):
+        """
+        Returns the address as text and a list of offsets, which starts with the last one as in the files
+        """
+        offsets = [i.strip() for i in self.offsets_input.get_text().split(',') if i.strip()]
+        return self.address_input.get_text().strip(), offsets[::-1]
+
+    def evaluate(self):
+        """
+        Returns the resulting address. Raises TargetError.
+        """
+        address, offsets = self.get_input()
+        if self._list.target is not None:
+            return self._list.target.evaluate(address, offsets)
+        if offsets or not is_plain_offset(address):
+            raise TargetError(_('Please select a process'))
+        try:
+            return misc.parse_hex(address)
+        except ValueError as e:
+            raise TargetError(str(e)) from None
+
+    def update(self, *_args):
+        text = ''
+        if self.get_input()[0]:
+            try:
+                text = '%X' % (self.evaluate(),)
+            except TargetError as e:
+                text = str(e)
+        self.result.set_text(text)
 
 
 class UnsupportedMessage(str):
@@ -188,6 +248,7 @@ class LuaHost():
     def set_description(self, entry, text):
         entry.description = text
         self._on_main(self._list.show_entry, entry)
+        self._on_main(self._list._changed)
 
     def get_address(self, entry):
         self._list.read_entry(entry)
@@ -198,13 +259,26 @@ class CheatList():
     """
     gc: the GameConqueror
     types: names of the types that can be chosen
+    files: a Library for new files
+
+    These functions can be replaced:
+    on_changed: called after everything that can change the result of has_changes()
+    on_file_changed: called with the path of a file that was opened or saved, or with None for a
+                     new list, and with True if it was saved
+    on_process_changed: called when another process was selected, or none
     """
-    def __init__(self, gc, treeview, types):
+    def __init__(self, gc, treeview, types, files):
         self.gc = gc
+        self.library = files
+        self.on_changed = self.on_process_changed = lambda: None
+        self.on_file_changed = lambda path, is_saved: None
         self.treeview = treeview
         self.target = None
         self.table = CheatTable() # its entries are only up to date in save()
         self.path = None          # of the file that was opened or saved last
+        self._set_info({})        # its version, note, date and executable
+        self._saved = ((), '')    # snapshot of what is in the file, None if that was deleted
+        self._changed_id = None   # of the pending call of on_changed()
         self.is_editing = False   # a cell
         self._editable = None     # its input
         self.has_dialog = False
@@ -216,6 +290,8 @@ class CheatList():
         self._host = LuaHost(self)
         self._lua = None
         self._editors = {}        # entry, or None for the Lua code -> ScriptEditor
+        self._pointer_window = None
+        self._thorough_name = None # of the process that needs a thorough search for pointers
         self._is_dark = misc.has_dark_theme(treeview)
         self._init_treeview(types)
         self._init_popup()
@@ -223,8 +299,8 @@ class CheatList():
     # Widgets
 
     def _init_treeview(self, types):
-        # contents:                active, description, address, type, value, Entry
-        self.model = Gtk.TreeStore(bool,   str,         str,     str,  str,   object)
+        # contents:                active, description, address, type, value, notes, Entry
+        self.model = Gtk.TreeStore(bool,   str,         str,     str,  str,   str,   object)
         for column, get_key in ((COL_ADDRESS, lambda entry: entry.current_address or 0),
                                 (COL_VALUE, self._get_sort_key)):
             self.model.set_sort_func(column, self._compare, get_key)
@@ -242,8 +318,16 @@ class CheatList():
         column = append(_('Description'), COL_DESCRIPTION, self._description_data_func, self._edit_description_cb,
                         attributes=(('text', COL_DESCRIPTION),), properties=(('editable', True),))
         self.treeview.set_expander_column(column)
-        append(_('Address'), COL_ADDRESS, None, attributes=(('text', COL_ADDRESS),),
-               properties=(('family', 'monospace'),))
+        # the arrows take up space in all rows, so only show them if there is something to expand
+        self.treeview.set_show_expanders(False)
+        self.model.connect('row-has-child-toggled', self._update_expanders_cb)
+        self.model.connect('row-deleted', self._update_expanders_cb)
+        for signal in ('row-inserted', 'row-deleted', 'rows-reordered'):
+            self.model.connect(signal, self._changed)
+        self.address_column = append(_('Address'), COL_ADDRESS, None, attributes=(('text', COL_ADDRESS),),
+                                     properties=(('family', 'monospace'),))
+        self.treeview.set_has_tooltip(True)
+        self.treeview.connect('query-tooltip', self._query_tooltip_cb)
         append(_('Type'), COL_TYPE, self._type_data_func, self._edit_type_cb,
                renderer_class=Gtk.CellRendererCombo, attributes=(('text', COL_TYPE),),
                properties=(('has-entry', False), ('model', misc.build_simple_str_liststore(types)),
@@ -253,6 +337,9 @@ class CheatList():
                                       properties=(('family', 'monospace'),))
         self.value_column = append(_('Value'), COL_VALUE, self._value_data_func, self._edit_value_cb,
                                    attributes=(('text', COL_VALUE),), properties=(('family', 'monospace'),))
+        append(_('Notes'), COL_NOTES, None, self._edit_notes_cb, attributes=(('text', COL_NOTES),),
+               properties=(('editable', True), ('ellipsize', Pango.EllipsizeMode.END)))
+        self.treeview.get_columns()[-1].set_min_width(100)
         # only one of the two renderers is visible in a row
         renderer = Gtk.CellRendererCombo()
         renderer.set_property('text-column', 0)
@@ -272,12 +359,31 @@ class CheatList():
         self.treeview.connect('row-activated', self._row_activated_cb)
         self.treeview.connect('style-updated', self._style_updated_cb)
 
+    # show where a pointer or a place in a file is now
+    def _query_tooltip_cb(self, treeview, x, y, is_keyboard, tooltip):
+        is_row, x, y, _model, path, iter = treeview.get_tooltip_context(x, y, is_keyboard)
+        if not is_row:
+            return False
+        if not is_keyboard:
+            position = treeview.get_path_at_pos(x, y)
+            if position is None or position[1] is not self.address_column:
+                return False
+        entry = self.model.get_value(iter, COL_ENTRY)
+        if entry is None or entry.kind != VALUE or (not entry.offsets and self._get_number(entry) is not None):
+            return False
+        text = format_pointer(entry.address, entry.offsets)
+        address = '%x' % (entry.current_address,) if entry.current_address is not None else UNREADABLE
+        tooltip.set_text('%s = %s' % (text, address))
+        treeview.set_tooltip_cell(tooltip, path, self.address_column, None)
+        return True
+
     def _init_popup(self):
         self.popup = Gtk.Menu()
         self._popup_items = {}
         for name, text, function in (
                 ('browse', _('Browse this address'), self._browse),
                 ('copy', _('Copy address'), self._copy_address),
+                ('permanent', _('Find permanent address...'), self._find_permanent_address),
                 ('address', _('Change address...'), self._change_address),
                 ('edit', _('Edit script...'), self._edit_selected_script),
                 (None, None, None),
@@ -299,6 +405,9 @@ class CheatList():
         for name, is_possible in (
                 ('browse', entry and entry.current_address is not None),
                 ('copy', entry and entry.current_address is not None),
+                # other addresses are permanent already
+                ('permanent', len(entries) == 1 and self._has_value(entry) and not entry.offsets
+                 and self._get_number(entry) is not None and self.target is not None),
                 ('address', len(entries) == 1 and entry.kind == VALUE),
                 ('edit', len(entries) == 1 and entry.kind == SCRIPT),
                 ('remove', entry)):
@@ -324,6 +433,12 @@ class CheatList():
 
     def _style_updated_cb(self, treeview):
         self._is_dark = misc.has_dark_theme(treeview)
+
+    def _update_expanders_cb(self, model, _path, iter=None):
+        if iter is not None and model.iter_has_child(iter):
+            self.treeview.set_show_expanders(True)
+        elif self.treeview.get_show_expanders(): # the last row with children may be gone
+            self.treeview.set_show_expanders(any(model.iter_has_child(row.iter) for row in model))
 
     def _editing_started_cb(self, _cell, editable, _path):
         self.is_editing = True
@@ -472,15 +587,23 @@ class CheatList():
             return self.gc.hex2value(entry.typestr, text, entry.value)
         return text
 
+    # Only an address that can be different after a restart is shown as a plain number
+    def _get_shown_address(self, entry):
+        if is_pointer(entry.address, entry.offsets):
+            return 'P->' + ('%x' % (entry.current_address,) if entry.current_address is not None else UNREADABLE)
+        if entry.current_address is None or self._get_number(entry) is None:
+            return entry.address
+        return '%x' % (entry.current_address,)
+
     def _get_row(self, entry):
         if entry.kind == SCRIPT:
             address, typestr = '', _('Script')
         elif entry.kind == GROUP:
             address, typestr = '', ''
         else:
-            address = '%x' % (entry.current_address,) if entry.current_address is not None else entry.address
+            address = self._get_shown_address(entry)
             typestr = entry.typestr
-        return (entry.is_active, entry.description, address, typestr, self.get_shown_value(entry))
+        return (entry.is_active, entry.description, address, typestr, self.get_shown_value(entry), entry.notes)
 
     def _show_row(self, iter, entry):
         row = self._get_row(entry)
@@ -489,6 +612,9 @@ class CheatList():
         for column, (new_value, old_value) in enumerate(zip(row, old)):
             if new_value != old_value:
                 self.model.set_value(iter, column, new_value)
+
+    def has_entry(self, entry):
+        return self._find_row(entry) is not None
 
     def show_entry(self, entry):
         iter = self._find_row(entry)
@@ -523,15 +649,20 @@ class CheatList():
     def add_entry(self, entry, parent=None, at_end=True):
         position = -1 if at_end else 0
         iter = self.model.insert(parent, position)
-        self.model.set(iter, list(range(6)), list(self._get_row(entry)) + [entry])
+        self.model.set(iter, list(range(COL_ENTRY + 1)), list(self._get_row(entry)) + [entry])
         for child in entry.children:
             self.add_entry(child, iter)
         if parent is None:
             self._expand(iter)
         return iter
 
-    def add_address(self, address, value, typestr, description, at_end=False):
-        entry = Entry(VALUE, description, typestr, '%X' % (address,))
+    # expression: the text and the offsets that lead to the address, they are found automatically if it is None
+    def add_address(self, address, value, typestr, description, at_end=False, expression=None):
+        if expression is None:
+            module_address = self.target.get_module_address(address) if self.target is not None else None
+            expression = module_address or '%X' % (address,), []
+        entry = Entry(VALUE, description, typestr, expression[0])
+        entry.offsets = list(expression[1])
         entry.current_address = address
         entry.value = str(value)
         if typestr in ('string', 'bytearray'):
@@ -584,7 +715,10 @@ class CheatList():
             self._lua = None
         self.table = CheatTable()
         self.path = None
+        self._set_info({})
         self._pending_symbols = []
+        self._set_saved()
+        self.on_file_changed(None, False)
 
     # Editing. An edit applies to all selected rows if the edited one is one of them. GTK can also
     # edit a row that is not selected, and then the edit applies only to that row.
@@ -614,6 +748,13 @@ class CheatList():
         for iter, entry in self._get_edited(path):
             entry.description = new_text
             self._show_row(iter, entry)
+        self._changed()
+
+    def _edit_notes_cb(self, _cell, path, new_text):
+        for iter, entry in self._get_edited(path):
+            entry.notes = new_text
+            self._show_row(iter, entry)
+        self._changed()
 
     def _edit_value_cb(self, _cell, path, new_text):
         if new_text == '': # ignore empty value
@@ -673,6 +814,7 @@ class CheatList():
             entry.value = None
             self.read_entry(entry)
             self._show_row(iter, entry)
+        self._changed()
 
     def _row_activated_cb(self, _treeview, path, _column):
         entry = self.model.get_value(self.model.get_iter(path), COL_ENTRY)
@@ -684,7 +826,10 @@ class CheatList():
     def _browse(self):
         entry = self._get_selected()[0][1]
         self.gc.browse_value(entry.current_address, entry.typestr if entry.is_supported else 'int8',
-                             entry.value or '00')
+                             entry.value or '00',
+                             # a plain number says nothing about other addresses
+                             (entry.address, entry.offsets) if entry.offsets or self._get_number(entry) is None
+                             else None)
 
     def _copy_address(self):
         text = '%x' % (self._get_selected()[0][1].current_address,)
@@ -697,44 +842,47 @@ class CheatList():
         dialog.add_button(_('_OK'), Gtk.ResponseType.OK)
         dialog.set_default_response(Gtk.ResponseType.OK)
         grid = Gtk.Grid(row_spacing=5, column_spacing=10, border_width=10)
-        address_input = Gtk.Entry(text=entry.address, width_chars=40, hexpand=True, activates_default=True)
-        # the file starts with the last offset
-        offsets_input = Gtk.Entry(text=', '.join(reversed(entry.offsets)), hexpand=True, activates_default=True)
-        result = Gtk.Label(xalign=0, wrap=True, max_width_chars=60, selectable=True)
-        hint = Gtk.Label(label=_('The address can be a hexadecimal number, a symbol of a script or a place in a file '
-                                 'such as game.exe+1A2B. Offsets make it a pointer. The first offset is added to the '
-                                 'pointer at the address, the second one to the pointer that is found there. '
-                                 'Separate them with commas.'),
-                         wrap=True, xalign=0, max_width_chars=60)
-        for row, (text, widget) in enumerate(((_('Address'), address_input), (_('Offsets'), offsets_input),
-                                              (_('Result'), result))):
+        form = AddressForm(self, Gtk.Entry(text=entry.address, width_chars=40, hexpand=True, activates_default=True),
+                           # the file starts with the last offset
+                           Gtk.Entry(text=', '.join(reversed(entry.offsets)), hexpand=True, activates_default=True),
+                           Gtk.Label(xalign=0, wrap=True, max_width_chars=60, selectable=True),
+                           Gtk.Label(wrap=True, xalign=0, max_width_chars=60))
+        for row, (text, widget) in enumerate(((_('Address'), form.address_input), (_('Offsets'), form.offsets_input),
+                                              (_('Result'), form.result))):
             grid.attach(Gtk.Label(label=text, xalign=0), 0, row, 1, 1)
             grid.attach(widget, 1, row, 1, 1)
-        grid.attach(hint, 0, 3, 2, 1)
-
-        def get_input():
-            offsets = [i.strip() for i in offsets_input.get_text().split(',') if i.strip()]
-            return address_input.get_text().strip(), offsets[::-1]
-        def update(*_args):
-            if self.target is None:
-                result.set_text(_('Please select a process'))
-                return
-            try:
-                result.set_text('%X' % (self.target.evaluate(*get_input()),))
-            except TargetError as e:
-                result.set_text(str(e))
-        address_input.connect('changed', update)
-        offsets_input.connect('changed', update)
-        update()
+        grid.attach(form.hint, 0, 3, 2, 1)
         grid.show_all()
         dialog.get_content_area().add(grid)
-        if self._run_dialog(dialog) == Gtk.ResponseType.OK and get_input()[0]:
-            self._set_inactive(entry) # unlock
-            entry.address, entry.offsets = get_input()
-            entry.value = entry.current_address = None
-            self.read_entry(entry)
-            self.show_entry(entry)
+        if self._run_dialog(dialog) == Gtk.ResponseType.OK and form.get_input()[0]:
+            self.set_expression(entry, *form.get_input())
         dialog.destroy()
+
+    def set_expression(self, entry, address, offsets):
+        """
+        Changes the address of an entry
+        """
+        self._set_inactive(entry) # unlock
+        entry.address, entry.offsets = address, list(offsets)
+        entry.value = entry.current_address = None
+        self.read_entry(entry)
+        self.show_entry(entry)
+        self._changed()
+
+    def _find_permanent_address(self):
+        if self._pointer_window is not None: # it can still be needed for another entry
+            self._pointer_window.present()
+            return
+        entry = self._get_selected()[0][1]
+        self._resolve(entry)
+        name = self.gc.process_name
+        def closed(starts_over):
+            self._pointer_window = None
+            if starts_over:
+                self._thorough_name = name
+        is_thorough = self._thorough_name is not None and self._thorough_name == name
+        self._thorough_name = None
+        self._pointer_window = PointerWindow(self.gc, entry, is_thorough, closed)
 
     # new entries are put after the selected one
     def _insert_after_selection(self, entry):
@@ -742,7 +890,7 @@ class CheatList():
         if selected:
             sibling = selected[-1][0]
             iter = self.model.insert_after(None, sibling)
-            self.model.set(iter, list(range(6)), list(self._get_row(entry)) + [entry])
+            self.model.set(iter, list(range(COL_ENTRY + 1)), list(self._get_row(entry)) + [entry])
         else:
             iter = self.add_entry(entry)
         self.treeview.set_cursor(self.model.get_path(iter))
@@ -770,6 +918,7 @@ class CheatList():
                 self.show_error(_('Disable the script before you change it.'))
                 return False
             entry.script = text
+            self._changed()
             return True
         self._show_editor(entry, entry.description, entry.script, check, save, False)
 
@@ -778,6 +927,7 @@ class CheatList():
             self._get_lua().check(ctlua.LuaScript(text))
         def save(text):
             self.table.lua = text
+            self._changed()
             self.run_table_lua()
             return True
         self._show_editor(None, _('Lua code of the table'), self.table.lua, check, save, True)
@@ -813,8 +963,14 @@ class CheatList():
         address = self._resolve(entry)
         if self.target is None:
             return
-        data = self.target.read(address, self._get_size(entry)) if address is not None else None
-        entry.value = None if data is None else str(self.gc.bytes2value(entry.typestr, data))
+        entry.value = self.read_value(entry, address) if address is not None else None
+
+    def read_value(self, entry, address):
+        """
+        Returns the value that the entry would have at this address, or None if it is not readable
+        """
+        data = self.target.read(address, self._get_size(entry))
+        return None if data is None else str(self.gc.bytes2value(entry.typestr, data))
 
     # return a list of (iter, entry)
     def _get_visible(self):
@@ -882,6 +1038,7 @@ class CheatList():
         if self.target is not None:
             self.target.close()
         self.target = Target(pid, self.gc.backend) if pid else None
+        self._forget_other_program()
         self._pending_symbols = list(self.table.symbols)
         if self.target is not None:
             self._register_symbols()
@@ -890,6 +1047,7 @@ class CheatList():
                 entry.value = None
                 entry.current_address = None
                 self._show_row(iter, entry)
+        self.on_process_changed()
 
     # Activation
 
@@ -1168,79 +1326,206 @@ class CheatList():
         self._run_dialog(dialog)
         dialog.destroy()
 
+    # Changes. Only what the user edits counts, but not the values, since the game changes them too.
+
+    def _get_snapshot(self):
+        def describe(entries):
+            return tuple((entry.kind, entry.description, entry.notes, entry.typestr, entry.address,
+                          tuple(entry.offsets), entry.script, describe(entry.children)) for entry in entries)
+        return describe(self.collect_entries()), self.table.lua
+
+    # The rows change their places if the list is sorted, which is no change by the user
+    def _is_same(self, snapshot, other):
+        column = self.model.get_sort_column_id()[0]
+        if snapshot == other or column is None or column < 0:
+            return snapshot == other
+        def sort(rows):
+            return sorted((row[:-1] + (sort(row[-1]),) for row in rows), key=repr)
+        return other is not None and snapshot[1] == other[1] and sort(snapshot[0]) == sort(other[0])
+
+    def has_changes(self):
+        """
+        Is there something to save?
+        """
+        if self.path is None and not len(self.model) and not self.table.lua.strip():
+            return False
+        return self._saved is None or not self._is_same(self._get_snapshot(), self._saved)
+
+    # call on_changed() when the current event is done, e.g. a dragged row is first inserted and then deleted
+    def _changed(self, *_args):
+        if self._changed_id is None:
+            self._changed_id = GLib.idle_add(self._report_changes)
+
+    def _report_changes(self):
+        self._changed_id = None
+        self.on_changed()
+        return False
+
+    def _set_saved(self):
+        self._saved = self._get_snapshot()
+        self._changed()
+
+    def when_saved(self, then):
+        """
+        Calls `then` after asking what to do with unsaved changes, unless the user cancels
+        """
+        if self.has_changes():
+            dialog = Gtk.MessageDialog(transient_for=self.gc.main_window, modal=True,
+                                       message_type=Gtk.MessageType.QUESTION,
+                                       text=_('The cheat list has unsaved changes. Do you want to save them?'))
+            dialog.add_button(_('_Cancel'), Gtk.ResponseType.CANCEL)
+            dialog.add_button(_('_Discard'), Gtk.ResponseType.NO)
+            dialog.add_button(_('_Save'), Gtk.ResponseType.YES)
+            dialog.set_default_response(Gtk.ResponseType.YES)
+            response = self._run_dialog(dialog)
+            dialog.destroy()
+            if response == Gtk.ResponseType.YES:
+                if not self.save():
+                    return
+            elif response != Gtk.ResponseType.NO:
+                return
+        then()
+
+    def close(self, then):
+        """
+        Calls `then` when nothing would be lost by removing all entries, unless the user cancels
+        """
+        self.when_saved(lambda: self.when_inactive(self.get_all_entries(), then))
+
+    def when_ready_for(self, pid, then):
+        """
+        Calls `then` before another process is attached, unless the user cancels. If the open file
+        is for another program, this asks whether to start a new list.
+        """
+        try:
+            name = self._get_process_name(processlist.Process(pid))
+        except ProcessLookupError:
+            name = '' # attaching to it shows an error
+        old_name = (self.executable or {}).get('name')
+        is_attached = self.target is not None and self.target.pid == pid
+        if self.path is None or is_attached or not name or not old_name or name.lower() == old_name.lower():
+            then()
+            return
+        response = self._ask_for_new_list(old_name, name)
+        if response == Gtk.ResponseType.YES:
+            def start():
+                self.clear()
+                then()
+            self.close(start)
+        elif response == Gtk.ResponseType.NO:
+            then()
+
+    def _ask_for_new_list(self, old_name, name):
+        dialog = Gtk.MessageDialog(transient_for=self.gc.main_window, modal=True,
+                                   message_type=Gtk.MessageType.QUESTION,
+                                   text=_('The open cheat list is for %s. Do you want to start a new one?')
+                                   % (old_name,))
+        dialog.format_secondary_text(_('If you keep it, what you add for %s is saved in the same file.') % (name,))
+        dialog.add_button(_('_Cancel'), Gtk.ResponseType.CANCEL)
+        dialog.add_button(_('_Keep list'), Gtk.ResponseType.NO)
+        dialog.add_button(_('_New list'), Gtk.ResponseType.YES)
+        dialog.set_default_response(Gtk.ResponseType.YES)
+        response = self._run_dialog(dialog)
+        dialog.destroy()
+        return response
+
     # Files
 
-    def _choose_file(self, title, action, button):
+    def run_file_chooser(self, title, action, button, folder=None, name=None):
+        """
+        Returns the path that the user chose, or None
+        """
         dialog = Gtk.FileChooserDialog(title=title, transient_for=self.gc.main_window, action=action,
                                        buttons=(Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL,
                                                 button, Gtk.ResponseType.OK))
         dialog.set_default_response(Gtk.ResponseType.OK)
         dialog.set_do_overwrite_confirmation(True)
-        for name, patterns in ((_('Cheat lists and tables'), ('*.ct', '*.CT', '*.json')), (_('All files'), ('*',))):
+        for filter_name, patterns in ((_('Cheat lists and tables'), ('*.ct', '*.CT', '*.json')),
+                                      (_('All files'), ('*',))):
             file_filter = Gtk.FileFilter()
-            file_filter.set_name(name)
+            file_filter.set_name(filter_name)
             for pattern in patterns:
                 file_filter.add_pattern(pattern)
             dialog.add_filter(file_filter)
-            if action == Gtk.FileChooserAction.OPEN and name == _('All files'):
+            if action == Gtk.FileChooserAction.OPEN and patterns == ('*',):
                 dialog.set_filter(file_filter) # lists can have any name
         misc.file_chooser_open_on_click(dialog)
+        misc.file_chooser_sort_folders_first(dialog)
         misc.file_chooser_use_home(dialog)
-        if self.path:
-            dialog.set_current_folder(os.path.dirname(self.path))
-        if action == Gtk.FileChooserAction.SAVE:
-            name = os.path.basename(self.path) if self.path else ''
-            if not self._is_simple() and not name.lower().endswith('.ct'):
-                name = (os.path.splitext(name)[0] or 'cheats') + '.ct'
-            dialog.set_current_name(name or 'cheats.json')
+        if folder:
+            dialog.set_current_folder(folder)
+        if name:
+            dialog.set_current_name(name)
         response = self._run_dialog(dialog)
         path = dialog.get_filename() if response == Gtk.ResponseType.OK else None
         dialog.destroy()
         return path
 
-    def open(self):
-        path = self._choose_file(_('Open...'), Gtk.FileChooserAction.OPEN, Gtk.STOCK_OPEN)
-        if path:
-            self.load(path)
-
     def load(self, path):
+        """
+        Replaces the list with a file
+        """
+        path = os.path.realpath(path)
+        def read():
+            # saving may have changed this file
+            contents = self._read_file(path)
+            if contents is not None:
+                self.when_inactive(self.get_all_entries(), lambda: replace(*contents))
+        def replace(table, info):
+            self.clear()
+            self._add_table(table)
+            self.path = path
+            self._set_info(info)
+            self._set_saved()
+            self.on_file_changed(path, False)
+            if info.get('list_version', 0) >= 2: # older files do not have the program
+                self._select_process_of_file()
+            self.run_table_lua()
+        self.when_saved(read)
+
+    # Select the running program that the file was made for, unless there is already a process
+    def _select_process_of_file(self):
+        name = (self.executable or {}).get('name')
+        if not name or self.gc.is_scanning:
+            return
+        if self.gc.pid != 0 and not self.gc.backend.process_is_dead(self.gc.pid):
+            return
+        pid = processlist.find_process(name)
+        if pid is not None:
+            self.gc.attach_process(pid, processlist.read_cmdline(pid))
+
+    def add_file(self, path):
+        """
+        Adds the entries of a file to the list
+        """
+        contents = self._read_file(path)
+        if contents is None:
+            return
+        table, info = contents
+        if not self.has_changes() and self.path is None:
+            self.version = info.get('version', '')
+            self.store = library.clean_store(info.get('store', ''))
+            self.executable = self._get_executable(info)
+        self._add_table(table)
+        self._changed()
+        if table.lua.strip():
+            self.run_table_lua()
+
+    # Return a CheatTable and its information, or None if that is not possible
+    def _read_file(self, path):
         try:
-            with open(path, 'rb') as f:
-                start = f.read(200).lstrip(b'\xef\xbb\xbf\xff\xfe\0 \t\r\n')
-            if start.startswith(b'<'):
-                table = CheatTable.load(path)
-            else:
-                self._load_json(path)
-                return
+            if not library.is_table_file(path):
+                return self._read_json(path)
+            table = CheatTable.load(path)
+            return table, table.info
         except (OSError, TableError) as e:
             self.show_error(_('Cannot open the file: %s') % (e,))
-            return
+            return None
 
-        if len(self.model):
-            dialog = Gtk.MessageDialog(transient_for=self.gc.main_window, modal=True,
-                                       message_type=Gtk.MessageType.QUESTION,
-                                       text=_('The cheat list is not empty. Do you want to replace it?'))
-            dialog.add_button(_('_Cancel'), Gtk.ResponseType.CANCEL)
-            dialog.add_button(_('_Add to it'), Gtk.ResponseType.NO)
-            dialog.add_button(_('_Replace'), Gtk.ResponseType.YES)
-            dialog.set_default_response(Gtk.ResponseType.YES)
-            response = self._run_dialog(dialog)
-            dialog.destroy()
-            if response == Gtk.ResponseType.NO:
-                self._add_table(table, path)
-                return
-            if response != Gtk.ResponseType.YES:
-                return
-        def replace():
-            self.clear()
-            self._add_table(table, path)
-        self.when_inactive(self.get_all_entries(), replace)
-
-    def _add_table(self, table, path):
+    def _add_table(self, table):
         for entry in table.entries:
             self.add_entry(entry)
         symbols = table.symbols
-        has_lua = bool(table.lua.strip())
         if self.table.is_new():
             table.lua = '\n'.join(i for i in (self.table.lua, table.lua) if i.strip())
             table.symbols = self.table.symbols + symbols
@@ -1248,34 +1533,190 @@ class CheatList():
         else:
             self.table.lua = '\n'.join(i for i in (self.table.lua, table.lua) if i.strip())
             self.table.symbols = self.table.symbols + symbols
-        self.path = self.path or path
         self._pending_symbols += symbols
         if self.target is not None:
             self.target.refresh()
             self._register_symbols()
             self.update()
-        if has_lua:
-            self.run_table_lua()
 
-    def _load_json(self, path):
+    # what is known about the file, see cheattable.INFO_NAMES
+    def _set_info(self, info):
+        self.version = library.clean_version(info.get('version', ''))
+        self.store = library.clean_store(info.get('store', ''))
+        self.note = info.get('note', '')
+        self.created = info.get('created', '')
+        self.executable = self._get_executable(info)
+
+    @staticmethod
+    def _get_executable(info):
+        name, base_address = info.get('executable'), info.get('base_address')
+        return {'name': name, 'base_address': base_address} if name or base_address else None
+
+    def file_moved(self, path):
+        """
+        Has to be called if the file of this list has another path, or None if it was deleted
+        """
+        self.path = path
+        if path is None:
+            self._saved = None
+            self._forget_other_program()
+        self._changed()
+
+    def file_edited(self, info):
+        """
+        Has to be called if the library changed the information in the file of this list
+
+        info: the new FileInfo
+        """
+        self.version = info.version
+        self.store = info.store
+        self.note = info.note
+        self.created = library.format_time(info.created)
+        old = self.executable or {'name': None, 'base_address': None}
+        if info.executable.lower() != (old['name'] or '').lower():
+            old = {'name': None, 'base_address': None} # the address is the one of the old program
+        self.executable = self._get_executable({**old, 'executable': info.executable})
+
+    # Return the same as _read_file(), raise TableError or OSError
+    def _read_json(self, path):
+        data = library.read_json(path)
         try:
-            with open(path, encoding='utf-8') as f:
-                rows = json.load(f)['cheat_list']
-            # locked, description, address, type, value, valid
-            rows = [(int(row[2]), str(row[4]), self.gc.get_memory_type(row[3]), str(row[1])) for row in rows]
-            for address, value, typestr, _description in rows:
-                if address < 0 or not isinstance(self.gc.get_type_size(typestr, value), (int, float)):
-                    raise ValueError
-        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+            version = data['metadata'].get('version', LIST_VERSION) if 'metadata' in data else 1
+            if version > LIST_VERSION:
+                raise TableError(_('This cheat list was saved by a newer version of Game Conqueror.'))
+            rows = data['cheat_list' if version == 1 else 'cheats']
+            if version == 1:
+                names = ('locked', 'description', 'address', 'type', 'value', 'is_readable')
+                rows = [dict(zip(names, row)) for row in rows]
+                for row in rows:
+                    if row['value'] == UNREADABLE and not row['is_readable']:
+                        row['value'] = None
+            table = CheatTable()
+            table.entries = [self._load_row(row, version) for row in rows]
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError):
             raise TableError(_('This is not a cheat list.')) from None
-        for row in rows:
-            self.add_address(*row, at_end=True)
-        self.path = self.path or path
+        metadata = library.get_object(data, 'metadata')
+        info = {name: library.get_text(metadata, name) for name in ('note', 'created')}
+        executable = library.get_object(data, 'executable')
+        info['executable'] = library.get_text(executable, 'name')
+        info['version'] = library.get_text(executable, 'version')
+        info['store'] = library.get_text(executable, 'store')
+        base_address = executable.get('base_address')
+        if isinstance(base_address, dict): # from an early form of version 2
+            base_address = base_address.get('hex')
+        info['base_address'] = str(base_address or '')
+        info['list_version'] = version
+        return table, info
 
-    # Can the list be saved in the old format?
+    # Return the entry for an address in a JSON file, raise an exception if it is not valid
+    def _load_row(self, row, version):
+        address = row['address']
+        if isinstance(address, dict): # from an early form of version 2
+            address = address['hex']
+        if version != 1 and isinstance(address, str) and is_module_address(address):
+            expression, address = address.strip(), None # it is not known before the program runs
+        else:
+            address = int(address) if version == 1 else misc.parse_hex(address)
+            expression = '%X' % (address,)
+        offsets = row.get('offsets') or []
+        if not isinstance(offsets, list) or not all(isinstance(i, str) and is_plain_offset(i) for i in offsets):
+            raise ValueError
+        typestr = self.gc.get_memory_type(row['type'])
+        value = None if row['value'] is None else str(row['value'])
+        size = self.gc.get_type_size(typestr, value or '')
+        if (address or 0) < 0 or not isinstance(size, (int, float)):
+            raise ValueError
+        entry = Entry(VALUE, str(row['description']), typestr, expression)
+        entry.offsets = [i.strip() for i in reversed(offsets)]
+        entry.current_address = None if offsets else address
+        entry.value = value
+        entry.notes = str(row.get('notes') or '')
+        if typestr in ('string', 'bytearray'):
+            entry.length = min(max(1, int(row.get('length', size))), MAX_LENGTH)
+        return entry
+
+    # Return the text for an address in a JSON file
+    @staticmethod
+    def _save_address(address):
+        return '%x' % (address,)
+
+    # Return the object for an entry in a JSON file
+    def _save_row(self, entry):
+        number = self._get_number(entry)
+        row = {'description': entry.description,
+               'address': entry.address if number is None else self._save_address(number),
+               **({'offsets': entry.offsets[::-1]} if entry.offsets else {}), # in the order of the dialog
+               'type': entry.typestr,
+               'value': self._get_json_value(entry),
+               'notes': entry.notes}
+        if entry.typestr in ('string', 'bytearray'):
+            row['length'] = entry.length # in bytes, it is not known from a value that is not readable
+        return row
+
+    @staticmethod
+    def _get_process_name(process):
+        # Wine and Proton run the program from their own executable
+        return os.path.basename(process.windows_exe or process.exe) or process.exe_name or process.comm
+
+    # Return information about the selected process, None if there is no running one
+    def describe_process(self):
+        if self.target is None or self.gc.backend.process_is_dead(self.target.pid):
+            return None
+        try:
+            process = processlist.Process(self.target.pid)
+        except ProcessLookupError:
+            return None
+        name = self._get_process_name(process)
+        self.target.refresh()
+        module = self.target.modules.find_by_name(name) or self.target.modules.main
+        return {'name': name,
+                'base_address': self._save_address(module.start) if module else None}
+
+    # A list without a file, e.g. because that was deleted, belongs to the selected process. What is
+    # known about another program would save it in the folder of that one, with its version.
+    def _forget_other_program(self):
+        name = (self.executable or {}).get('name')
+        if self.path is not None or not name:
+            return
+        process = self.describe_process()
+        if process is not None and process['name'].lower() != name.lower():
+            self._set_info({})
+
+    # Return what a file should have as information about the process
+    def _get_executable_to_save(self):
+        process = self.describe_process()
+        if process is None or self.executable is None:
+            return process or self.executable
+        # the addresses of a list for another program do not apply to this process
+        names = [str(i['name'] or '').lower() for i in (process, self.executable)]
+        return process if names[0] == names[1] or not names[1] else self.executable
+
+    # Return the version and the store that a file should have. What is not known yet is the one
+    # of the selected process, unless the list is for another program.
+    def _get_version_to_save(self, executable):
+        process = self.describe_process()
+        if process is None or (executable or {}).get('name') != process['name']:
+            return self.version, self.store
+        return self.version or self.gc.game_info.version, self.store or self.gc.game_info.store
+
+    # Return the value of an entry for a JSON file: a number if the type is one, None if it is not readable
+    @staticmethod
+    def _get_json_value(entry):
+        try:
+            if entry.value is not None and entry.typestr.startswith(('int', 'uint')):
+                return int(entry.value)
+            if entry.value is not None and entry.typestr.startswith('float'):
+                number = float(entry.value)
+                return number if math.isfinite(number) else entry.value # JSON has no NaN
+        except ValueError:
+            pass
+        return entry.value
+
+    # Can the list be saved as JSON?
     def _is_simple(self):
         return not self.table.lua.strip() and all(
-            self._has_value(entry) and not entry.offsets and not entry.children and self._get_number(entry) is not None
+            self._has_value(entry) and not entry.children and all(is_plain_offset(i) for i in entry.offsets)
+            and (self._get_number(entry) is not None or is_module_address(entry.address))
             for _iter, entry in self._walk_rows())
 
     @staticmethod
@@ -1285,26 +1726,61 @@ class CheatList():
         except ValueError:
             return None
 
-    def save(self):
-        path = self._choose_file(_('Save...'), Gtk.FileChooserAction.SAVE, Gtk.STOCK_SAVE)
-        if path:
-            self.save_file(path)
+    # Can the file of this list stay a JSON file? It is replaced by a table if not.
+    def _get_path_to_save(self, executable, version):
+        is_simple = self._is_simple()
+        if self.path is None:
+            is_json = is_simple and self.table.is_new()
+            return self.library.get_new_path((executable or {}).get('name'), version,
+                                             '.json' if is_json else '.ct'), is_json
+        if not self.table.is_new() or self.path.lower().endswith('.ct'):
+            return self.path, False
+        if is_simple:
+            return self.path, True
+        name = os.path.splitext(self.path)[0] + '.ct'
+        if os.path.lexists(name):
+            name = self.library.find_free_path(os.path.dirname(name), os.path.basename(name)[:-3], '.ct')
+        return name, False
 
-    def save_file(self, path):
+    def save(self):
+        """
+        Saves the list to its file, or to a new one in the library. Returns False on errors.
+        """
+        executable = self._get_executable_to_save()
+        version, store = self._get_version_to_save(executable)
+        now = library.get_time()
+        created = self.created
+        old_path = self.path
         try:
-            if path.lower().endswith('.ct'):
-                self.table.entries = self.collect_entries()
-                self.table.save(path)
-            elif self._is_simple():
-                rows = [[entry.is_active, entry.description, self._get_number(entry), entry.typestr,
-                         UNREADABLE if entry.value is None else entry.value, entry.value is not None]
-                        for _iter, entry in self._walk_rows()]
-                write_file(path, json.dumps({'cheat_list': rows}).encode())
+            if not created and old_path is not None and os.path.exists(old_path):
+                created = library.format_time(library.FileInfo(old_path).created)
+            created = created or now
+            path, is_json = self._get_path_to_save(executable, version)
+            info = {'version': version, 'store': store, 'note': self.note, 'created': created,
+                    'updated': now}
+            if is_json:
+                metadata = {'version': LIST_VERSION, 'note': self.note, 'created': created, 'updated': now}
+                data = json.dumps({
+                    'metadata': metadata,
+                    'executable': {**(executable or {'name': None, 'base_address': None}),
+                                   'version': version or library.DEFAULT_GAME_VERSION,
+                                   **({'store': store} if store else {})},
+                    'cheats': [self._save_row(entry) for _iter, entry in self._walk_rows()]}).encode()
             else:
-                self.show_error(_('A list with groups, scripts or pointers can only be saved as a cheat table. '
-                                  'Please choose a name that ends with .ct.'))
-                return
+                self.table.entries = self.collect_entries()
+                self.table.info = {**info, 'executable': (executable or {}).get('name') or '',
+                                   'base_address': (executable or {}).get('base_address') or ''}
+                data = self.table.to_bytes()
+            self.library.write(path, data)
+            if old_path not in (None, path) and self.library.contains(old_path) and os.path.exists(old_path):
+                self.library.delete(old_path)
         except OSError as e:
             self.show_error(_('Cannot save the file: %s') % (e,))
-            return
+            return False
         self.path = path
+        self.created = created
+        self.executable = executable
+        self.version, self.store = version, store
+        self._set_saved()
+        self.on_file_changed(path, True)
+        return True

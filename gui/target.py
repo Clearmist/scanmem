@@ -109,6 +109,86 @@ def tokenize_expression(text):
     return tokens
 
 
+def is_module_address(text):
+    """
+    Is this a place in a file such as 'game.dll+1A2B' or '"game"+1A2B'?
+
+    Names without a known extension need quotes, since they could also be symbols of a script.
+    """
+    try:
+        tokens = tokenize_expression(text)
+    except TargetError:
+        return False
+    return (len(tokens) == 3 and tokens[0][0] in ('file', 'quoted') and tokens[1] == ('operator', '+')
+            and tokens[2][0] == 'word' and parse_number(tokens[2][1]) is not None)
+
+
+def is_plain_offset(text):
+    """
+    Is this a number such as '2C' or '-10', which does not need the symbols of a script?
+    """
+    return re.fullmatch(r'[+-]?\s*(0x)?[0-9a-f]+', text.strip(), re.IGNORECASE) is not None
+
+
+def is_pointer(address, offsets):
+    """
+    Does this expression read a pointer, or is it only a number or a place in a file?
+    """
+    return bool(offsets) or '[' in address
+
+
+def format_pointer(address, offsets):
+    """
+    Returns a single expression such as '[game.exe+1A2B]+2C' for an address with offsets
+    """
+    for offset in reversed(offsets):
+        address = '[%s]%s%s' % (address, '' if offset.startswith(('+', '-')) else '+', offset)
+    return address
+
+
+def add_to_expression(text, number):
+    """
+    Adds a number to an expression: 'game.exe+1A' and 6 give 'game.exe+20'
+    """
+    if number == 0:
+        return text
+    if is_plain_offset(text):
+        return '%X' % (int(re.sub(r'\s', '', text), 16) + number,)
+    # change the number at the end if there is one
+    match = re.fullmatch(r'([^(]*[\w\]"])\s*([+-])\s*((?:0x)?[0-9a-f]+)', text.strip(), re.IGNORECASE)
+    if match:
+        text = match.group(1)
+        number += int(match.group(2) + match.group(3), 16)
+    return '%s%s%X' % (text, '-' if number < 0 else '+', abs(number))
+
+
+class BaseAddress():
+    """
+    The address of an entry, which other addresses near it can be based on
+
+    current_address: where it was when its memory was shown
+    region: (start, end) of the memory that it was in
+    """
+    def __init__(self, address, offsets, current_address, region):
+        self.address = address
+        self.offsets = list(offsets)
+        self.current_address = current_address
+        self.region = region
+        self.is_pointer = is_pointer(address, offsets)
+
+    # memory in another region was not allocated together with this one
+    def is_near(self, address):
+        return self.region[0] <= address < self.region[1]
+
+    # Return the expression and the offsets that lead to another address
+    def move(self, address):
+        distance = address - self.current_address
+        if self.offsets:
+            # the first one is added last, see Target.evaluate
+            return self.address, [add_to_expression(self.offsets[0], distance)] + self.offsets[1:]
+        return add_to_expression(self.address, distance), []
+
+
 class ExpressionParser():
     """
     Evaluates an address such as '[game.dll+123]+18'
@@ -296,6 +376,24 @@ class Target():
         for offset in reversed(offsets):
             address = self.read_pointer(address) + parser.evaluate(offset)
         return address % (1 << 8 * self.pointer_size)
+
+    def get_module_address(self, address):
+        """
+        Returns an expression that finds the address again after a restart, e.g. 'game.exe+1A2B',
+        or None if the address does not belong to a program or library
+        """
+        module = self.modules.find(address)
+        if module is None or not self.modules.has_code(module) or not module.name.isprintable():
+            return None
+        for name in (module.name, '"%s"' % (module.name,)):
+            text = '%s+%X' % (name, address - module.start)
+            try:
+                # another file or a symbol can have the same name
+                if is_module_address(text) and self.evaluate(text) == address:
+                    return text
+            except TargetError:
+                pass
+        return None
 
     # the functions of a Windows library
     def _get_exports(self, module):

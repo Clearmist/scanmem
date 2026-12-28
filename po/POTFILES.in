@@ -6,7 +6,11 @@ gui/cheattable.py
 gui/codeview.py
 gui/ctlua.py
 gui/hexview.py
+gui/library.py
+gui/librarypanel.py
 gui/misc.py
+gui/pointerfinder.py
+gui/pointerwindow.py
 gui/scripteditor.py
 gui/target.py
 gui/x86asm.py

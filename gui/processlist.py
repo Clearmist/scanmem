@@ -197,16 +197,47 @@ def read_cmdline(pid):
     except ProcessLookupError:
         return ''
 
+# The time since boot in the unit of `read_start_time`
+def get_current_time():
+    return int(time.clock_gettime(time.CLOCK_BOOTTIME) * os.sysconf('SC_CLK_TCK'))
+
+# When a process was started, None if it has exited. Together with the PID this identifies
+# a process, since a PID can be used again.
+def read_start_time(pid):
+    # the name in parentheses can have spaces and parentheses itself
+    fields = _read_file(pid, 'stat').rpartition(')')[2].split()
+    return int(fields[19]) if len(fields) > 19 else None
+
 def find_process(name):
     """
     Returns the PID of the program with the file name `name`, or None. Launchers have it in their
-    arguments, but do not count.
+    arguments, but do not count. Neither does this process.
     """
+    return next((process.pid for process in _find_processes(name)), None)
+
+def find_restarted_process(old, min_start_time):
+    """
+    Returns the PID of a process that runs the same program as the Process `old`, or None. Only
+    those that were started after `min_start_time` count, and not e.g. other windows of a browser.
+    """
+    name = old.get_file_name()
+    if not name:
+        return None
+    for process in _find_processes(name):
+        if process.is_same_program(old) and (read_start_time(process.pid) or 0) > min_start_time:
+            return process.pid
+    return None
+
+# Yield the processes of the program with the file name `name`, the highest PID first
+def _find_processes(name):
     name = _split_exe(name).lower()
     pids = sorted((int(i) for i in os.listdir('/proc') if i.isdigit()), reverse=True)
     for pid in pids:
+        if pid == os.getpid():
+            continue
         # this is much faster than to read everything about all processes
-        if name not in (_read_file(pid, 'cmdline', 4096) + _read_file(pid, 'comm')).lower() \
+        # the path is needed for programs that were started by a link with another name
+        if name not in (''.join(_read_command(pid)) + _read_file(pid, 'comm')).lower() \
                 and not (len(name) > 15 and name[:15] == _read_file(pid, 'comm').strip().lower()):
             continue
         try:
@@ -218,8 +249,7 @@ def find_process(name):
         else:
             names = [process.exe]
         if name in [_split_exe(i).lower() for i in names]:
-            return pid
-    return None
+            yield process
 
 class Process():
     """
@@ -303,6 +333,23 @@ class Process():
         if self.app:
             return ('app', self.app.id)
         return ('exe', self.exe)
+
+    # the name of the file that is run, for Wine that is the .exe
+    def get_file_name(self):
+        if self.windows_name:
+            return self.windows_name + '.exe'
+        return _split_exe(self.exe)
+
+    # check if `other` is another run of this program, both have the same file name
+    def is_same_program(self, other):
+        if bool(self.windows_name) != bool(other.windows_name) or self.is_helper() != other.is_helper():
+            return False
+        if self.windows_name:
+            return True
+        # interpreters and Java can run anything
+        if self.program is None:
+            return self.cmdline == other.cmdline
+        return self.program == other.program
 
     # a game or other program that was not installed by the distribution
     def is_user_program(self):

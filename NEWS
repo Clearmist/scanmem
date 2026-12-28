@@ -40,6 +40,7 @@ Library
 * sm_get_region_read_states() tells which regions the first scan could not read
 * sm_target_alloc(), sm_target_free(), sm_target_protect() and sm_target_patch()
   add memory to an x86 process and change its code while all threads are stopped
+* sm_find_pointers() finds routes of pointers from static memory to an address
 * The matches kept for scan undo are compressed if liblz4 is available
   (optional, see --without-lz4)
 * Scans for an exact value are several times faster if few addresses match. They
@@ -73,6 +74,8 @@ GUI
 * Process selection with icons, short names, and a tab with only applications
   and games. The icons of Windows games in Wine or Proton are shown as well.
   The list is updated while it is open
+* A message is shown when the selected process exits. It has a button to attach to
+  the program after it was started again
 * Main window layout closer to Cheat Engine, with labels on the scan buttons
 * Memory viewer display type selector (#448)
 * The memory editor is closer to the memory viewer of Cheat Engine: it has a table
@@ -90,9 +93,40 @@ GUI
   cheat list and the memory of the game, after asking the user
 * Entries of the cheat list whose address cannot be read recover when it is valid
   again, e.g. after a level was loaded
+* Saved cheat lists (*.json) have a version, labels for all values, and information
+  about the process they were made for. The previous format can still be opened
+* Addresses in a program or library are added to the cheat list and saved relative to
+  it, e.g. game.exe+1A2B, so they are still valid after the game was started again.
+  Pointers can be saved in *.json files too
+* Addresses that are added from the memory editor are pointers as well if it was
+  opened for a pointer in the cheat list
+* Cheat library: a panel with all saved cheat lists, grouped by game. Lists are saved
+  there without a dialog, and files from other places can be imported and exported.
+  Files have a version, a store such as Steam or GOG, a note, and the dates when they
+  were created and updated
+* The version and the store of a game are detected when its process is selected, and
+  filled in when the cheat list is saved. This works for Unity, Unreal Engine, Godot,
+  Source and other engines, and for games from Steam and other stores
+* Pointers and addresses such as game.exe+1A2B can be entered when an entry is added
+  manually. The dialog shows the address that they lead to
+* "Find permanent address..." in the context menu of the cheat list finds pointers
+  that lead to a value, so it is still found after a restart of the game. An
+  assistant checks them after the restart and needs no knowledge about pointers
+* Files in the cheat library can be moved to another game by dragging them or with
+  "Set executable" in the context menu
+* Files that are added with "Add file" or dropped on the window are listed in the
+  cheat library and are not loaded until they are double-clicked
+* Loading a file replaces the cheat list, after asking about unsaved changes
+* Loading a *.json file from the cheat library selects the running game it was made
+  for if no process is selected
+* Attaching to another game while a saved cheat list is open asks whether to start
+  a new list
+* New column "Notes" in the cheat list
+* The button of the memory editor is to the right of the progress bar
 * Errors while opening or saving a cheat list are shown
-* The dialogs to open and save a cheat list start in the home directory of the user
-  who started Game Conqueror. They have shortcuts to the folders of that user, e.g.
+* The dialog to open a cheat list starts in the home directory of the user
+  who started Game Conqueror. It has shortcuts to the folders of that user, e.g.
   Documents and Downloads, instead of those of root
+* The dialogs to open and save files show folders before files
 * Georgian translation (#426)
 * Ukrainian translation and completing the Japanese translation

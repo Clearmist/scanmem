@@ -37,8 +37,9 @@ HOST_ARCH = {'x86_64': X86_64, 'i386': X86_32, 'i686': X86_32,
 
 MAX_X86_INSTRUCTION_SIZE = 15
 ARM_INSTRUCTION_SIZE = 4
+PAGE_SIZE = 4096
 
-# `arch` is None if it is not supported. `image_size` is 0 if it is not a PE file
+# `arch` is None if it is not supported. `image_size` is 0 if it is not known
 Header = collections.namedtuple('Header', 'arch image_size')
 Instruction = collections.namedtuple('Instruction', 'address data mnemonic operands')
 
@@ -146,6 +147,27 @@ class Disassembler():
         return count * (ARM_INSTRUCTION_SIZE if arch in (ARM, ARM64) else MAX_X86_INSTRUCTION_SIZE)
 
 
+# Return the size in memory of an ELF file, or 0 if it is not known. This includes variables
+# without an initial value, which are in memory without a file. `data` is the start of the file.
+def _get_elf_size(data):
+    order = '<' if data[5] == 1 else '>'
+    is_64bit = data[4] == 2
+    offset = struct.unpack_from(order + ('Q' if is_64bit else 'I'), data, 32 if is_64bit else 28)[0]
+    entry_size, count = struct.unpack_from(order + '2H', data, 54 if is_64bit else 42)
+    starts, ends = [], []
+    for i in range(count):
+        pos = offset + i * entry_size
+        if pos + entry_size > len(data):
+            return 0
+        if struct.unpack_from(order + 'I', data, pos)[0] != 1: # PT_LOAD
+            continue
+        address, _physical, _file_size, size = struct.unpack_from(
+            order + ('4Q' if is_64bit else '4I'), data, pos + (16 if is_64bit else 8))
+        starts.append(address)
+        ends.append(address + size)
+    return max(ends) - min(starts) // PAGE_SIZE * PAGE_SIZE if starts else 0
+
+
 # The files belong to other programs, so do not trust anything in them
 def read_header(path):
     """
@@ -158,7 +180,7 @@ def read_header(path):
             data = f.read(4096)
         if data[:4] == b'\x7fELF':
             machine = struct.unpack_from('<H' if data[5] == 1 else '>H', data, 18)[0]
-            return Header(ELF_MACHINES.get(machine), 0)
+            return Header(ELF_MACHINES.get(machine), _get_elf_size(data))
         if data[:2] == b'MZ':
             pe_offset = struct.unpack_from('<I', data, 60)[0]
             if data[pe_offset:pe_offset + 4] == b'PE\0\0':
@@ -220,6 +242,10 @@ class ModuleMap():
             self._headers[path] = read_header(self._root + path)
         return self._headers[path]
 
+    # in ascending order of their addresses
+    def get_all(self):
+        return list(self._modules)
+
     # return None if the address does not belong to a file
     def find(self, address):
         i = bisect.bisect_right(self._starts, address) - 1
@@ -227,7 +253,8 @@ class ModuleMap():
             return None
         module = self._modules[i]
         if address >= module.end:
-            # Wine copies most sections of a program into memory without a file
+            # Wine copies most sections of a program into memory without a file. The variables
+            # of native programs can be in such memory too.
             header = self._get_header(module.path)
             if header is None or address >= module.start + header.image_size:
                 return None
@@ -242,10 +269,14 @@ class ModuleMap():
     def find_by_name(self, name):
         found = [module for module in self._modules if module.name.lower() == name.lower()]
         for module in found:
-            # The program itself can also map its file, e.g. to check it. That has no code.
-            if any(module.start <= start < self.get_end(module) for start in self._code_starts):
+            if self.has_code(module):
                 return module
         return found[0] if found else None
+
+    # The program itself can also map its file, e.g. to check it. That has no code.
+    def has_code(self, module):
+        end = self.get_end(module)
+        return any(module.start <= start < end for start in self._code_starts)
 
     # return None if it is not supported
     def get_arch(self, address):

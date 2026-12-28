@@ -31,6 +31,7 @@ import platform
 import threading
 import json
 import re
+import time
 
 import gi
 gi.require_version('Gtk', '3.0')
@@ -44,11 +45,15 @@ from gi.repository import Pango
 from consts import *
 from hexview import HexView
 from codeview import CodeView
-from cheatlist import CheatList
+from cheatlist import AddressForm, CheatList
+from library import Library, get_store_name
+from librarypanel import LibraryPanel
 from scanmem import Scanmem
 import disasm
+import gameinfo
 import misc
 import processlist
+from target import BaseAddress, TargetError, format_pointer, is_plain_offset
 
 import locale
 import gettext
@@ -122,9 +127,12 @@ WORK_DIR = os.path.dirname(sys.argv[0])
 PROGRESS_INTERVAL = 100 # for scan progress updates
 DATA_WORKER_INTERVAL = 500 # for read(update)/write(lock)
 PROCESS_LIST_INTERVAL = 500 # for updates of the process list while it is open
+RESTART_CHECK_SECONDS = 2 # for looking for a new process of a program that has exited
+EXITED_OPACITY = 0.5 # of scan results from a process that has exited
 SCAN_RESULT_LIST_LIMIT = 10000 # maximal number of entries that can be displayed
 FONT_SIZE = 9 # in points, the font family is the one of the desktop
 PROGRESSBAR_HEIGHT = 14 # in pixels
+LIBRARY_WIDTH = 760 # in pixels, of the panel at the start
 NEWTAB_BUTTON_SIZE = 24 # in pixels, both width and height, without the border
 LOGO_SIZE = 36 # in pixels, the height of the row with the process label and the progress bar
 PROCESS_ICON_SIZE = 24 # in pixels, both width and height
@@ -291,6 +299,7 @@ class GameConqueror():
 
         misc.set_theme(SETTINGS['theme'])
 
+        Gtk.IconTheme.get_default().append_search_path(os.path.join(WORK_DIR, 'icons'))
         self.builder = Gtk.Builder()
         self.builder.set_translation_domain(GETTEXT_PACKAGE)
         self.builder.add_from_file(os.path.join(WORK_DIR, 'GameConqueror.ui'))
@@ -355,6 +364,7 @@ class GameConqueror():
         self.builder.get_object('MemoryEditor_Code_Box').pack_start(self.memoryeditor_codeview, True, True, 0)
         self.memoryeditor_codeview.show_all()
         self.memoryeditor_address = None # the selected one
+        self.memoryeditor_base = None    # BaseAddress of the entry it was opened for, None if it is a plain number
         self.memoryeditor_address_entry = self.builder.get_object('MemoryEditor_Address_Entry')
         self.memoryeditor_region_label = self.builder.get_object('MemoryEditor_Region_Label')
         self.memoryeditor_values_label = self.builder.get_object('MemoryEditor_Values_Label')
@@ -366,6 +376,7 @@ class GameConqueror():
         # init the inputs of the memory editor that add an address to the cheat list
         self.memoryeditor_add_address_input = self.builder.get_object('MemoryEditor_AddAddress_Input')
         self.memoryeditor_add_address_input.override_font(Pango.FontDescription('Monospace'))
+        self.memoryeditor_add_address_input.connect('changed', self.update_memoryeditor_add_tooltip)
         self.memoryeditor_add_description_input = self.builder.get_object('MemoryEditor_AddDescription_Input')
         self.memoryeditor_add_signed_checkbutton = self.builder.get_object('MemoryEditor_AddSigned_CheckButton')
         self.memoryeditor_add_length_label = self.builder.get_object('MemoryEditor_AddLength_Label')
@@ -381,6 +392,10 @@ class GameConqueror():
 
         self.found_count_label = self.builder.get_object('FoundCount_Label')
         self.process_label = self.builder.get_object('Process_Label')
+        self.gameinfo_label = self.builder.get_object('GameInfo_Label')
+        self.exited_infobar = self.builder.get_object('Exited_InfoBar')
+        self.exited_label = self.builder.get_object('Exited_Label')
+        self.attach_button = self.builder.get_object('Attach_Button')
         self.value_input = self.builder.get_object('Value_Input')
         # these are only visible if a scan type needs two values
         self.value2_input = self.builder.get_object('Value2_Input')
@@ -480,7 +495,18 @@ class GameConqueror():
 
         # init CheatList TreeView
         self.cheatlist_tv = self.builder.get_object('CheatList_TreeView')
-        self.cheatlist = CheatList(self, self.cheatlist_tv, MEMORY_TYPES)
+        self.library = Library.of_user()
+        self.cheatlist = CheatList(self, self.cheatlist_tv, MEMORY_TYPES, self.library)
+        self.library_panel = LibraryPanel(self, self.cheatlist, self.library)
+        self.library_width = LIBRARY_WIDTH
+        self.library_paned = self.builder.get_object('Library_Paned')
+        self.library_paned.pack2(self.library_panel.widget, False, False)
+        self.save_button = self.builder.get_object('SaveCheat_Button')
+        self.unsaved_label = self.builder.get_object('Unsaved_Label')
+        self.cheatlist.on_changed = self.update_save_button
+        self.update_save_button()
+        misc.accept_files(self.builder.get_object('scrolledwindow3'), self.add_dropped_files)
+        misc.accept_files(self.library_panel.widget, self.add_dropped_files)
         self.cheatlist.valuehex_column.set_visible(SETTINGS['cheatlist_value_hex'])
 
         # init ProcessList
@@ -509,12 +535,19 @@ class GameConqueror():
                             self.scan_data_type_combobox,
                             self.reset_button,
                             self.builder.get_object('buttonGrid'),
+                            self.library_panel.widget,
                             self.memoryeditor_window]
 
 
         # init AddCheatDialog
         self.addcheat_address_input = self.builder.get_object('Address_Input')
         self.addcheat_address_input.override_font(gi.repository.Pango.FontDescription("Monospace"))
+
+        offsets_input = self.builder.get_object('Offsets_Input')
+        offsets_input.override_font(gi.repository.Pango.FontDescription("Monospace"))
+        self.addcheat_form = AddressForm(self.cheatlist, self.addcheat_address_input, offsets_input,
+                                         self.builder.get_object('AddCheat_Result_Label'),
+                                         self.builder.get_object('AddCheat_Hint_Label'))
 
         self.addcheat_description_input = self.builder.get_object('Description_Input')
         self.addcheat_length_spinbutton = self.builder.get_object('Length_SpinButton')
@@ -535,6 +568,12 @@ class GameConqueror():
         misc.menu_append_item(self.scanresult_popup, _('Remove this match'), self.scanresult_delete_selected_matches)
         self.scanresult_popup.show_all()
 
+        # things that cannot be used after the process has exited
+        self.process_widgets = [self.scan_button,
+                                self.builder.get_object('MemoryEditor_Button'),
+                                self.builder.get_object('ChooseRegion_Button')]
+        self.process_widgets += self.scanresult_popup.get_children()[1:3] # browse and scan for the address
+
         # init popup menu for scan tabs
         self.scantab_popup = Gtk.Menu()
         self.scantab_popup_tab = None # the tab it was opened for
@@ -550,6 +589,14 @@ class GameConqueror():
         ###########################
         # init others (backend, flag...)
         self.pid = 0 # target pid
+        self.process = None # its description, None if that could not be read
+        self.process_name = '' # to be shown in messages
+        self.process_start_time = None
+        self.attach_time = 0
+        self.game_info = gameinfo.GameInfo() # of the target process
+        self.has_exited = False # the target process exited, and no other one was selected yet
+        self.restarted_pid = None # a new process of the same program
+        self.next_restart_check = 0
         self.maps = []
         self.unreadable_regions = [] # of the target process, as found by the scans of all tabs
         self.is_scanning = False
@@ -595,6 +642,7 @@ class GameConqueror():
         if self.pid == 0:
             self.show_error(_('Please select a process'))
             return
+        self.memoryeditor_base = None
         self.browse_memory()
         return True
 
@@ -620,19 +668,33 @@ class GameConqueror():
         typestr = self.memoryeditor_add_type_combobox.get_active_text()
         if typestr.startswith('int') and not self.memoryeditor_add_signed_checkbutton.get_active():
             typestr = 'u' + typestr
-        if self.add_address_to_cheat_list(self.memoryeditor_add_address_input.get_text(), typestr,
+        try:
+            addr, expression = self.parse_memoryeditor_add_address()
+        except (TargetError, ValueError):
+            self.show_error(_('Please enter a valid address.'))
+            return
+        if self.add_address_to_cheat_list('%X' % (addr,), typestr,
                                           self.memoryeditor_add_length_spinbutton.get_value_as_int(),
-                                          self.memoryeditor_add_description_input.get_text()):
+                                          self.memoryeditor_add_description_input.get_text(), expression):
             # the next address is probably something else
             self.memoryeditor_add_description_input.set_text('')
 
     # Manually add cheat
 
     def ConfirmAddCheat_Button_clicked_cb(self, button, data=None):
-        if not self.add_address_to_cheat_list(self.addcheat_address_input.get_text(),
+        address, offsets = self.addcheat_form.get_input()
+        expression = None
+        if address and (offsets or not is_plain_offset(address)):
+            try:
+                expression = address, offsets
+                address = '%X' % (self.addcheat_form.evaluate(),)
+            except TargetError as e:
+                self.show_error(str(e))
+                return False
+        if not self.add_address_to_cheat_list(address,
                                               self.addcheat_type_combobox.get_active_text(),
                                               self.addcheat_length_spinbutton.get_value_as_int(),
-                                              self.addcheat_description_input.get_text()):
+                                              self.addcheat_description_input.get_text(), expression):
             return False
         self.addcheat_dialog.hide()
         return True
@@ -644,16 +706,51 @@ class GameConqueror():
     # Main window
 
     def ManuallyAddCheat_Button_clicked_cb(self, button, data=None):
+        self.addcheat_form.update() # the process or its memory can be different now
         self.addcheat_dialog.show()
         return True
 
     def RemoveAllCheat_Button_clicked_cb(self, button, data=None):
-        self.cheatlist.when_inactive(self.cheatlist.get_all_entries(), self.cheatlist.clear)
+        self.cheatlist.close(self.cheatlist.clear)
         return True
 
-    def LoadCheat_Button_clicked_cb(self, button, data=None):
-        self.cheatlist.open()
-        return True
+    def Library_Button_toggled_cb(self, button, data=None):
+        panel = self.library_panel.widget
+        window = self.main_window
+        # the size of such a window is not ours to change
+        states = (Gdk.WindowState.MAXIMIZED | Gdk.WindowState.FULLSCREEN | Gdk.WindowState.TILED)
+        gdk_window = window.get_window()
+        is_fixed = gdk_window is not None and bool(gdk_window.get_state() & states)
+        width, height = window.get_size()
+        if button.get_active():
+            old_width = self.library_paned.get_allocated_width()
+            self.library_panel.show()
+            # the rest of the window keeps its width if it can grow
+            position = max(0, old_width - self.library_width) if is_fixed else old_width
+            if not is_fixed:
+                window.resize(width + self.library_width, height)
+            self.library_paned.set_position(position)
+            # again when the new sizes are known, which limit the position
+            GLib.timeout_add(100, self.library_paned.set_position, position)
+        else:
+            total = self.library_paned.get_allocated_width()
+            self.library_width = total - self.library_paned.get_position()
+            panel.hide()
+            if not is_fixed:
+                window.resize(max(1, width - self.library_width), height)
+
+    # the files were dragged from another program
+    def add_dropped_files(self, paths):
+        if not self.is_scanning:
+            self.library_panel.add_files(paths)
+
+    def show_library(self):
+        self.builder.get_object('Library_Button').set_active(True)
+
+    def update_save_button(self):
+        has_changes = self.cheatlist.has_changes()
+        self.save_button.set_sensitive(has_changes)
+        self.unsaved_label.set_text(_('unsaved changes') if has_changes else '')
 
     def SaveCheat_Button_clicked_cb(self, button, data=None):
         self.cheatlist.save()
@@ -772,6 +869,19 @@ class GameConqueror():
         self.about_dialog.run()
         self.about_dialog.hide()
         return True
+
+    # The process has exited
+
+    def Exited_InfoBar_response_cb(self, infobar, response, data=None):
+        if response == Gtk.ResponseType.CLOSE:
+            infobar.hide()
+        elif response == Gtk.ResponseType.OK and not self.is_scanning:
+            self.attach_to_restarted_process()
+
+    def attach_to_restarted_process(self):
+        self.update_restarted_process() # it may be gone again
+        if self.restarted_pid is not None:
+            self.select_process(self.restarted_pid, processlist.read_cmdline(self.restarted_pid))
 
     # Settings, they are saved immediately. All but the language are also applied immediately
 
@@ -943,8 +1053,33 @@ class GameConqueror():
 
     def memoryeditor_address_selected_cb(self, view, addr):
         self.memoryeditor_address = addr
-        self.memoryeditor_add_address_input.set_text('%X' % (addr,))
+        text = '%X' % (addr,)
+        base = self.memoryeditor_base
+        if base is not None and base.is_near(addr):
+            # the same as in the cheat list
+            text = 'P->' + text if base.is_pointer else base.move(addr)[0]
+        self.memoryeditor_add_address_input.set_text(text)
         self.update_memoryeditor_values()
+
+    # Return the address to add and its (expression, offsets), which are None for a plain number.
+    # Raise TargetError or ValueError if it is not valid.
+    def parse_memoryeditor_add_address(self):
+        text = self.memoryeditor_add_address_input.get_text().strip()
+        base = self.memoryeditor_base
+        if base is not None and base.is_pointer and text.upper().startswith('P->'):
+            addr = misc.parse_address(text[3:], MAX_ADDRESS)
+            return addr, base.move(addr)
+        if is_plain_offset(text) or self.cheatlist.target is None:
+            return misc.parse_address(text, MAX_ADDRESS), None
+        return self.cheatlist.target.evaluate(text), (text, [])
+
+    # show the whole path of a pointer, and a name that is too long for the input
+    def update_memoryeditor_add_tooltip(self, *args):
+        try:
+            expression = self.parse_memoryeditor_add_address()[1]
+        except (TargetError, ValueError):
+            expression = None
+        self.memoryeditor_add_address_input.set_tooltip_text(format_pointer(*expression) if expression else None)
 
     def memoryeditor_key_press_event_cb(self, window, event, data=None):
         pressedkey = Gdk.keyval_name(event.keyval)
@@ -981,6 +1116,8 @@ class GameConqueror():
             return False
         elif pressedkey == 't':
             action = self.add_tab
+        elif pressedkey == 'o':
+            action = self.library_panel.choose_file
         elif pressedkey == 'w':
             action = lambda: self.close_tab(self.current_tab)
         elif pressedkey in {'Page_Up', 'KP_Page_Up'}:
@@ -1352,6 +1489,9 @@ class GameConqueror():
         if bits is None:
             self.show_error(_('Unknown architecture, you may report to developers'))
             return
+        if self.pid == 0: # keep the matches
+            self.show_error(_('Please select a process'))
+            return
         self.reset_scan()
         self.value_input.set_text('%#x'%(addr,))
         misc.combobox_set_active_item(self.scan_data_type_combobox, 'int%d'%(bits,))
@@ -1359,9 +1499,15 @@ class GameConqueror():
         self.do_scan()
 
     # show a value in the memory editor, and highlight it to make it easy to find again
-    def browse_value(self, addr, typestr, value):
+    # expression: the text and the offsets of an entry that is not a plain number
+    def browse_value(self, addr, typestr, value, expression=None):
         if not self.browse_memory(addr):
             return
+        self.memoryeditor_base = None
+        if expression is not None:
+            region = self.memoryeditor_hexview.start, self.memoryeditor_hexview.end
+            self.memoryeditor_base = BaseAddress(*expression, addr, region)
+        self.memoryeditor_address_selected_cb(self.memoryeditor_hexview, addr)
         typestr = self.get_memory_type(typestr)
         length = max(1, int(self.get_type_size(typestr, value)))
         self.memoryeditor_hexview.set_origin(addr, length)
@@ -1480,7 +1626,7 @@ class GameConqueror():
         return True
 
     # add what the user entered, return False if the address is invalid
-    def add_address_to_cheat_list(self, addr, typestr, length, description):
+    def add_address_to_cheat_list(self, addr, typestr, length, description, expression=None):
         try:
             addr = int(addr, 16)
             if not 0 <= addr < 1 << 64:
@@ -1497,7 +1643,7 @@ class GameConqueror():
         elif typestr == 'bytearray': value = '00 ' * length
         else: value = None
 
-        self.add_to_cheat_list(addr, value, typestr, description)
+        self.add_to_cheat_list(addr, value, typestr, description, expression=expression)
         return True
 
     # determine longest possible type of a scan result
@@ -1507,8 +1653,8 @@ class GameConqueror():
                 return TYPENAMES_S2G[t]
         return typestr
 
-    def add_to_cheat_list(self, addr, value, typestr, description=_('No Description'), at_end=False):
-        self.cheatlist.add_address(addr, value, self.get_memory_type(typestr), description, at_end)
+    def add_to_cheat_list(self, addr, value, typestr, description=_('No Description'), at_end=False, expression=None):
+        self.cheatlist.add_address(addr, value, self.get_memory_type(typestr), description, at_end, expression)
 
     def init_processlist_treeview(self, treeview, only_apps):
         model = self.processlist_liststore.filter_new(root=None)
@@ -1575,15 +1721,21 @@ class GameConqueror():
         if iter is None:
             return False
         (pid, command) = model.get(iter, 0, 3)
+        # selecting a process may ask something, which must not be behind this dialog
+        self.process_list_dialog.hide()
         self.select_process(pid, command)
         return True
 
+    # attach to a process that the user chose, this may first ask what to do with the cheat list
     def select_process(self, pid, process_name):
+        self.cheatlist.when_ready_for(pid, lambda: self.attach_process(pid, process_name))
+
+    def attach_process(self, pid, process_name):
         # ask backend for attaching the target process
         # update 'current process'
         # reset flags
         # for debug/log
-        if self.pid not in (0, pid):
+        if self.pid not in (0, pid) or self.has_exited:
             # an address range of the previous process makes no sense in this one
             self.set_scan_range(*DEFAULT_SCAN_RANGE)
             for tab in self.scan_tabs.values():
@@ -1592,8 +1744,11 @@ class GameConqueror():
             self.unreadable_regions = []
             self.memoryeditor_window.hide()
             self.memoryeditor_address = None
+            self.memoryeditor_base = None
             self.memoryeditor_codeview.clear()
             self.memoryeditor_hexview.clear()
+        self.set_has_exited(False)
+        self.set_game_info(gameinfo.GameInfo())
         self.pid = pid
         try:
             self.read_maps()
@@ -1606,6 +1761,16 @@ class GameConqueror():
         else:
             self.process_label.set_text('%d - %s' % (pid, process_name))
             self.process_label.set_property('tooltip-text', process_name)
+            self.attach_time = processlist.get_current_time()
+            self.process_start_time = processlist.read_start_time(pid)
+            try:
+                self.process = processlist.Process(pid)
+            except ProcessLookupError:
+                self.process = None
+            self.process_name = process_name
+            if self.process is not None:
+                self.process_name = self.process.get_file_name() or self.process.get_name()
+                self.set_game_info(gameinfo.find_game_info(self.process))
 
         with self.command_lock:
             self.backend.send_command('pid %d' % (pid,))
@@ -1615,6 +1780,74 @@ class GameConqueror():
 
         # this also unlocks all entries, and forgets the scripts of another process
         self.cheatlist.set_process(self.pid)
+
+    # show the version and the store of the game, new files in the cheat library get them too
+    def set_game_info(self, info):
+        self.game_info = info
+        texts = [text for text in (info.version, get_store_name(info.store)) if text]
+        self.gameinfo_label.set_text(' · '.join(texts))
+        self.gameinfo_label.set_visible(bool(texts))
+
+    def is_process_dead(self):
+        if self.backend.process_is_dead(self.pid):
+            return True
+        # another process can get the same PID later
+        return (self.process_start_time is not None
+                and processlist.read_start_time(self.pid) != self.process_start_time)
+
+    # Detach from the process after it has exited. The scan results stay for reference.
+    def on_process_exited(self):
+        has_active_entries = any(entry.is_active for entry in self.cheatlist.get_all_entries())
+        self.process_label.set_text(_('%d (exited) - %s') % (self.pid, self.process_name))
+        self.pid = 0
+        self.set_game_info(gameinfo.GameInfo())
+        self.set_has_exited(True)
+        self.memoryeditor_window.hide()
+        # the scripts and locked addresses do not apply to its next start
+        self.cheatlist.set_process(0)
+        self.queue_region_summary_update()
+
+        text = _('%s has exited.') % (self.process_name,)
+        if has_active_entries:
+            text += ' ' + _('Its locked values and scripts were turned off.')
+        self.show_exited_message(text, Gtk.MessageType.WARNING)
+
+    # make the widgets show whether the process has exited
+    def set_has_exited(self, has_exited):
+        self.has_exited = has_exited
+        self.restarted_pid = None
+        self.next_restart_check = 0
+        for wid in self.process_widgets:
+            wid.set_sensitive(not has_exited)
+        self.scanresult_tv.set_opacity(EXITED_OPACITY if has_exited else 1)
+        style = self.process_label.get_style_context()
+        if has_exited:
+            style.add_class('dim-label')
+        else:
+            style.remove_class('dim-label')
+            self.exited_infobar.hide()
+
+    def show_exited_message(self, text, message_type):
+        self.exited_label.set_text(text)
+        self.exited_infobar.set_message_type(message_type)
+        self.attach_button.set_visible(self.restarted_pid is not None)
+        self.exited_infobar.show()
+
+    # offer to attach to the program that has exited if it was started again
+    def update_restarted_process(self):
+        self.next_restart_check = time.monotonic() + RESTART_CHECK_SECONDS
+        pid = None
+        if self.process is not None:
+            pid = processlist.find_restarted_process(self.process, self.attach_time)
+        if pid == self.restarted_pid:
+            return # the message may have been closed
+        self.restarted_pid = pid
+        if pid is None:
+            self.show_exited_message(_('%s has exited.') % (self.process_name,), Gtk.MessageType.WARNING)
+        else:
+            self.show_exited_message(
+                _('%s is running again. Attaching to it resets the scans in all tabs.') % (self.process_name,),
+                Gtk.MessageType.INFO)
 
     def read_maps(self):
         lines = open('/proc/%d/maps' % (self.pid,)).readlines()
@@ -1914,8 +2147,9 @@ class GameConqueror():
 
     def end_work(self):
         self.is_scanning = False
-        for wid in self.disablelist + [self.scan_button]:
+        for wid in self.disablelist:
             wid.set_sensitive(True)
+        self.scan_button.set_sensitive(not self.has_exited)
         self.update_undo_button()
 
     # the worker thread only does the blocking backend call, then hands the
@@ -1970,8 +2204,7 @@ class GameConqueror():
     def update_previous_values(self):
         # the end of a scan lists the matches anyway
         if ('previous' in SETTINGS['result_columns'] and not self.current_tab.has_previous_values
-                and len(self.scanresult_liststore) and not self.is_scanning
-                and not self.backend.process_is_dead(self.pid)):
+                and len(self.scanresult_liststore) and not self.is_scanning):
             self.update_scan_result()
 
     # return the texts of the column 'previous' for all `matches`
@@ -1984,7 +2217,8 @@ class GameConqueror():
 
     def update_scan_result(self):
         match_count = self.update_found_count()
-        if (match_count > SCAN_RESULT_LIST_LIMIT) or (self.backend.process_is_dead(self.pid)):
+        # this does not need the process, so the matches can still be listed after it has exited
+        if match_count > SCAN_RESULT_LIST_LIMIT:
             self.scanresult_liststore.clear()
         else:
             with self.command_lock:
@@ -2024,12 +2258,14 @@ class GameConqueror():
 
     # read/write data periodically
     def data_worker(self):
-        if (self.is_scanning) or (self.pid == 0):
+        if self.is_scanning:
             return not self.exit_flag
-        if self.backend.process_is_dead(self.pid):
-            # the scripts and locked addresses do not apply to its next start
-            if self.cheatlist.target is not None:
-                self.cheatlist.set_process(0)
+        if self.has_exited and time.monotonic() >= self.next_restart_check:
+            self.update_restarted_process()
+        if self.pid == 0:
+            return not self.exit_flag
+        if self.is_process_dead():
+            self.on_process_exited()
             return not self.exit_flag
         if self.command_lock.acquire(0): # non-blocking
             try:
@@ -2088,12 +2324,12 @@ class GameConqueror():
         with self.command_lock:
             self.backend.send_command('write %s %s %s'%(typestr, addr, value))
 
-    # ask about scripts that are still enabled before the window is closed
+    # ask about unsaved changes and scripts that are still enabled before the window is closed
     def main_window_delete_event_cb(self, window, event, data=None):
         if self.stop_button.get_visible(): # a scan does not keep the window open
-            return False
-        if not self.is_scanning:
-            self.cheatlist.when_inactive(self.cheatlist.get_all_entries(), self.main_window.destroy)
+            self.cheatlist.when_saved(self.main_window.destroy)
+        elif not self.is_scanning:
+            self.cheatlist.close(self.main_window.destroy)
         return True
 
     def exit(self, object, data=None):

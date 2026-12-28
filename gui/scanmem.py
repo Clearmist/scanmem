@@ -27,6 +27,22 @@ import tempfile
 
 import misc
 
+class PointerSearch(ctypes.Structure):
+    """pointer_search_t in pointers.h"""
+    _fields_ = [('address', ctypes.c_uint64),
+                ('max_offset', ctypes.c_uint64),
+                ('pointer_size', ctypes.c_uint32),
+                ('max_level', ctypes.c_uint32),
+                ('ranges', ctypes.POINTER(ctypes.c_uint64)),
+                ('num_ranges', ctypes.c_size_t),
+                ('static_ranges', ctypes.POINTER(ctypes.c_uint64)),
+                ('num_static_ranges', ctypes.c_size_t)]
+
+class PointerStatus(ctypes.Structure):
+    """pointer_status_t in pointers.h"""
+    _fields_ = [('progress', ctypes.c_double),
+                ('stop', ctypes.c_int)]
+
 class Scanmem():
     """Wrapper for libscanmem."""
     
@@ -56,7 +72,10 @@ class Scanmem():
         'sm_target_free' : (ctypes.c_int, ctypes.c_int32, ctypes.c_uint64, ctypes.c_size_t),
         'sm_target_protect' : (ctypes.c_int, ctypes.c_int32, ctypes.c_uint64, ctypes.c_size_t, ctypes.c_int),
         'sm_target_patch' : (ctypes.c_int, ctypes.c_int32, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint64),
-                             ctypes.POINTER(ctypes.c_size_t), ctypes.c_char_p)
+                             ctypes.POINTER(ctypes.c_size_t), ctypes.c_char_p),
+        'sm_find_pointers' : (ctypes.c_int, ctypes.c_int32, ctypes.POINTER(PointerSearch),
+                              ctypes.POINTER(PointerStatus), ctypes.POINTER(ctypes.c_uint64), ctypes.c_size_t,
+                              ctypes.POINTER(ctypes.c_size_t))
     }
 
     def __init__(self, libpath='libscanmem.so'):
@@ -232,6 +251,38 @@ class Scanmem():
                                          (ctypes.c_uint64 * count)(*(address for address, data in blocks)),
                                          (ctypes.c_size_t * count)(*(len(data) for address, data in blocks)),
                                          b''.join(data for address, data in blocks))
+
+    def new_pointer_status(self):
+        """
+        Returns the status of a pointer search. Its `progress` is updated during the search,
+        and setting `stop` to 1 stops it.
+        """
+        return PointerStatus()
+
+    def find_pointers(self, pid, address, pointer_size, ranges, static_ranges, max_level, max_offset,
+                      max_count, status):
+        """
+        Returns (result, routes). The result is a number of pointers_result_t in pointers.h, which
+        is 0 for success. The routes from static memory to the address are a list of
+        (address of the first pointer, offsets), the offsets are in the order in which they are used.
+        This function is thread safe.
+
+        ranges, static_ranges: lists of (start, end), in ascending order
+        """
+        def to_array(pairs):
+            return (ctypes.c_uint64 * (2 * len(pairs)))(*(i for pair in pairs for i in pair))
+        search = PointerSearch(address, max_offset, pointer_size, max_level, to_array(ranges), len(ranges),
+                               to_array(static_ranges), len(static_ranges))
+        size = max_level + 2
+        data = (ctypes.c_uint64 * (size * max_count))()
+        count = ctypes.c_size_t()
+        result = self._lib.sm_find_pointers(pid, ctypes.byref(search), ctypes.byref(status), data, max_count,
+                                            ctypes.byref(count))
+        routes = []
+        for i in range(0, count.value * size, size):
+            route = data[i:i + size]
+            routes.append((route[0], tuple(route[2:2 + route[1]])))
+        return result, routes
 
     def process_is_dead(self, pid):
         return self._lib.sm_process_is_dead(pid)

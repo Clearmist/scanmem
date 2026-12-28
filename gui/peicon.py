@@ -1,5 +1,5 @@
 """
-    Read the icon of a Windows executable
+    Read the icon and the version of a Windows executable
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -19,6 +19,7 @@ import struct
 
 RT_ICON = 3
 RT_GROUP_ICON = 14
+RT_VERSION = 16
 
 # The files belong to other programs, and may be damaged or malicious while we
 # may be running as root. So everything that is read from them has a limit.
@@ -106,3 +107,28 @@ def read_icon(fh, size):
         return None
     # the same fields as in the group, but with a file offset instead of the number
     return struct.pack('<3H4B2H2I', 0, 1, 1, *best[:6], len(data), 22) + data
+
+
+def read_version(fh):
+    """
+    Returns the texts about the version of the executable that is open as `fh`, e.g. ProductVersion
+    and ProductName. The dict is empty if there are none.
+    """
+    try:
+        pe = _PEFile(fh)
+        types = dict(pe.list_directory(0))
+        data = pe.read_resource(pe.list_directory(types[RT_VERSION])[0][1])
+    except (OSError, ValueError, KeyError, IndexError, struct.error):
+        return {}
+    texts = {}
+    for name in ('ProductName', 'ProductVersion', 'FileVersion'):
+        key = (name + '\0').encode('utf-16le')
+        pos = data.find(key)
+        # each text has three numbers before its name: its size, the length of the value and the type
+        if pos < 6 or pos % 2:
+            continue
+        size = struct.unpack_from('<H', data, pos - 6)[0]
+        start = (pos + len(key) + 3) // 4 * 4
+        value = data[start:pos - 6 + size]
+        texts[name] = value[:len(value) // 2 * 2].decode('utf-16le', 'replace').split('\0')[0].strip()
+    return texts

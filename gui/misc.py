@@ -27,6 +27,7 @@ import pwd
 import re
 import struct
 import sys
+import unicodedata
 
 import gi
 gi.require_version('Gtk', '3.0')
@@ -154,6 +155,20 @@ def eval_operand(s):
 
     raise ValueError(_('Bad value: %s') % (s,))
 
+# Make a text from another program safe to use as the name of a file, without its extension.
+# The result is valid on Linux and Windows, and empty if nothing is left.
+def clean_file_name(text, max_bytes=200):
+    # control characters, invisible ones that e.g. change the direction of text, and bytes that are not UTF-8
+    text = ''.join(' ' if unicodedata.category(c) in ('Cc', 'Cf', 'Cs', 'Zl', 'Zp') else c for c in text)
+    text = re.sub(r'[/\\:*?"<>|]', '_', text)
+    text = re.sub(r'\s+', ' ', text)
+    text = text.encode()[:max_bytes].decode('utf-8', 'ignore')
+    # no hidden files, and no names that look like an option of a command
+    text = text.lstrip(' .-~').rstrip(' .')
+    if re.match(r'(con|prn|aux|nul|com\d|lpt\d)(\.|$)', text, re.IGNORECASE):
+        text = '_' + text # reserved by Windows
+    return text if text.strip('_') else ''
+
 # return the number of a hexadecimal `text` with or without 0x
 # raise if it is invalid
 def parse_hex(text):
@@ -278,6 +293,37 @@ def file_chooser_open_on_click(dialog):
             child.forall(set_up_combobox)
     dialog.forall(set_up_combobox)
 
+# show folders before files in the Gtk.FileChooserDialog `dialog`
+# The setting of GTK for this is shared by all applications, so it is not changed.
+def file_chooser_sort_folders_first(dialog):
+    if Gio.Settings.new('org.gtk.Settings.FileChooser').get_boolean('sort-directories-first'):
+        return # GTK does it already
+    # GTK has no function for this, so look for the action of the context menu of the files
+    name = 'toggle-sort-dirs-first'
+    groups = []
+    def find_group(child):
+        group = child.get_action_group('item') if isinstance(child, Gtk.TreeView) else None
+        if group and group.has_action(name):
+            groups.append(group)
+        elif isinstance(child, Gtk.Container):
+            child.forall(find_group)
+    dialog.forall(find_group)
+    if not groups:
+        return # the dialog works without it
+    group = groups[0]
+
+    def is_on():
+        return group.get_action_state(name).get_boolean()
+    def on_map(_dialog):
+        # GTK reads its settings when the dialog is shown, and saves them when it is hidden
+        if not is_on():
+            group.activate_action(name, None)
+    def on_response(_dialog, _response):
+        if is_on():
+            group.activate_action(name, None)
+    dialog.connect_after('map', on_map)
+    dialog.connect('response', on_response)
+
 # check if the theme gives `widget` light text, which means a dark background
 def has_dark_theme(widget):
     text = widget.get_style_context().get_color(Gtk.StateFlags.NORMAL)
@@ -356,19 +402,30 @@ def _is_icon_theme_installed(name):
     return any(os.path.isfile(os.path.join(d, name, 'index.theme'))
                for d in Gtk.IconTheme.get_default().get_search_path())
 
-# return the home of the user who started us, also if that was done through pkexec or sudo
-def get_user_home():
+# return the entry in the password database of the user who started us through pkexec or sudo
+# It is None if we were started directly.
+def get_starting_user():
     if os.geteuid() == 0:
         for name in ('PKEXEC_UID', 'SUDO_UID'):
             try:
-                return pwd.getpwuid(int(os.environ[name])).pw_dir
+                return pwd.getpwuid(int(os.environ[name]))
             except (KeyError, ValueError):
                 pass
-    return GLib.get_home_dir()
+    return None
 
-# return the existing default folders in the home directory `home`, e.g. Documents
+# return the home of the user who started us, also if that was done through pkexec or sudo
+def get_user_home():
+    user = get_starting_user()
+    return user.pw_dir if user else GLib.get_home_dir()
+
+# return the directory for the data of applications of that user
+def get_user_data_dir():
+    user = get_starting_user()
+    return os.path.join(user.pw_dir, '.local', 'share') if user else GLib.get_user_data_dir()
+
+# return the paths of the default folders in the home directory `home`, e.g. of DOCUMENTS
 # Their names depend on the language of the desktop, which saves them in a file.
-def get_default_folders(home):
+def _get_folder_paths(home):
     names = {'DESKTOP': 'Desktop', 'DOCUMENTS': 'Documents', 'DOWNLOAD': 'Downloads',
              'MUSIC': 'Music', 'PICTURES': 'Pictures', 'VIDEOS': 'Videos'}
     folders = {key: os.path.join(home, name) for key, name in names.items()}
@@ -381,9 +438,19 @@ def get_default_folders(home):
         path = re.sub(r'\\(.)', r'\1', path)
         if key in folders and (in_home or path.startswith('/')):
             folders[key] = os.path.normpath(home + path if in_home else path)
+    return folders
+
+# return the existing ones
+def get_default_folders(home):
+    folders = _get_folder_paths(home)
     # a folder that is the home directory itself is disabled
     return [path for path in dict.fromkeys(folders.values())
             if path != os.path.normpath(home) and os.path.isdir(path)]
+
+# return the folder for downloads, or None if it does not exist
+def get_download_folder(home):
+    path = _get_folder_paths(home)['DOWNLOAD']
+    return path if os.path.isdir(path) else None
 
 # open the Gtk.FileChooserDialog `dialog` in the home of the user who started us
 # As root, GTK only knows the folders of root. Show those of the user instead.
@@ -422,6 +489,22 @@ def file_chooser_use_home(dialog):
         elif isinstance(child, Gtk.Container):
             child.forall(set_up_list, in_sidebar)
     set_up_list(dialog, False)
+
+# call `function` with a list of paths if files are dropped on `widget`
+# Its children can still have other targets, e.g. the rows of a list.
+def accept_files(widget, function):
+    def received(widget, context, _x, _y, data, _info, time):
+        paths = []
+        for uri in data.get_uris() or ():
+            path = Gio.File.new_for_uri(uri).get_path()
+            if path is not None:
+                paths.append(path)
+        Gtk.drag_finish(context, bool(paths), False, time)
+        # the other program waits until this is done, but a dialog may be opened
+        GLib.idle_add(lambda: function(paths) and False)
+    widget.drag_dest_set(Gtk.DestDefaults.ALL, [], Gdk.DragAction.COPY)
+    widget.drag_dest_add_uri_targets()
+    widget.connect('drag-data-received', received)
 
 # values that could not be read have no number, they come first
 def _sort_number(string):

@@ -28,6 +28,7 @@ libscanmem_la_include_HEADERS = commands.h \
     inject.h \
     list.h \
     maps.h \
+    pointers.h \
     scanmem.h \
     scanroutines.h \
     show_message.h \
@@ -46,6 +47,7 @@ libscanmem_la_SOURCES = commands.c \
     maps.c \
     matchpack.h \
     matchpack.c \
+    pointers.c \
     scanmem.c \
     scanfilter.h \
     scanfilter.c \

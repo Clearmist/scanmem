@@ -7,3 +7,4 @@ session_test
 # Test results
 *.log
 *.trs
+pointers_test

@@ -23,7 +23,12 @@ import xml.etree.ElementTree as ElementTree
 
 TABLE_VERSION = '45' # Cheat Engine warns about versions that are newer than itself
 MAX_FILE_SIZE = 256 << 20
+MAX_LENGTH = 65536 # of strings and byte arrays
 MAX_DEPTH = 100
+# our own elements, Cheat Engine does not know them
+INFO_ELEMENT = 'GameConqueror'
+NOTES_ELEMENT = 'GameConquerorNotes'
+INFO_NAMES = ('executable', 'base_address', 'version', 'store', 'note', 'created', 'updated')
 
 GROUP = 'group'
 SCRIPT = 'script'
@@ -90,6 +95,7 @@ class Entry():
     def __init__(self, kind, description='', typestr='', address='', length=0):
         self.kind = kind
         self.description = description
+        self.notes = ''
         self.typestr = typestr     # our type, or the one in the file if it is not supported
         self.is_supported = True
         self.address = address     # an expression
@@ -137,6 +143,7 @@ class Entry():
         if len(description) > 1 and description[0] == description[-1] == '"':
             description = description[1:-1]
         entry.description = description
+        entry.notes = get(NOTES_ELEMENT)
         color = get('Color')
         if re.match(r'[0-9A-Fa-f]{6}$', color) and int(color, 16) != 0: # black is the default
             entry.color = '#' + (color[4:6] + color[2:4] + color[0:2]).lower() # it is saved as BGR
@@ -167,8 +174,8 @@ class Entry():
             self.length = max(0, int(get('Length') or get('ByteLength') or 0))
         except ValueError:
             pass
-        if self.typestr in ('string', 'bytearray') and not 0 < self.length <= 65536:
-            self.length = min(self.length, 65536) or 1
+        if self.typestr in ('string', 'bytearray') and not 0 < self.length <= MAX_LENGTH:
+            self.length = min(self.length, MAX_LENGTH) or 1
         self.is_hex = get('ShowAsHex') == '1' or file_type.lower() == 'pointer'
         self.address = get('Address')
         offsets = element.find('Offsets')
@@ -194,7 +201,8 @@ class Entry():
             child.text = text
 
         put('ID', str(self.id))
-        put('Description', '"%s"' % (self.description,))
+        put('Description', '"%s"' % (clean_text(self.description),))
+        put(NOTES_ELEMENT, clean_text(self.notes) or None)
         if self._element is None or self._loaded != self._get_state():
             put('GroupHeader', '1' if self.kind == GROUP else None)
             if self.kind == SCRIPT:
@@ -234,6 +242,62 @@ class Entry():
             yield from child.walk()
 
 
+def clean_text(text):
+    """
+    Returns the text without the control characters that XML does not allow
+    """
+    return re.sub('[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]', '', text)
+
+
+def read_root(path):
+    """
+    Returns the root element of a table. Raises TableError or OSError.
+    """
+    if os.path.getsize(path) > MAX_FILE_SIZE:
+        raise TableError(_('This file is too large.'))
+    with open(path, 'rb') as f:
+        data = f.read()
+    # tables do not need this, and it could make a small file huge
+    if re.search(rb'<!(DOCTYPE|ENTITY)', data):
+        raise TableError(_('This is not a cheat table.'))
+    try:
+        root = ElementTree.fromstring(data)
+    except (ElementTree.ParseError, ValueError, LookupError) as e:
+        raise TableError(_('This file is damaged or is not a cheat table: %s') % (e,)) from None
+    if root.tag != 'CheatTable':
+        raise TableError(_('This is not a cheat table.'))
+    return root
+
+
+def root_to_bytes(root):
+    return ElementTree.tostring(root, encoding='utf-8', xml_declaration=True) + b'\n'
+
+
+def get_info(root):
+    """
+    Returns what Game Conqueror saved about the file, as a dict of texts with some of INFO_NAMES
+    """
+    element = root.find(INFO_ELEMENT)
+    if element is None:
+        return {}
+    texts = {name: (element.findtext(name) or '').strip() for name in INFO_NAMES}
+    return {name: text for name, text in texts.items() if text}
+
+
+def set_info(root, info):
+    """
+    The reverse
+    """
+    old = root.find(INFO_ELEMENT)
+    if old is not None:
+        root.remove(old)
+    if any(info.values()):
+        element = ElementTree.SubElement(root, INFO_ELEMENT)
+        for name in INFO_NAMES:
+            if info.get(name):
+                ElementTree.SubElement(element, name).text = clean_text(info[name])
+
+
 class CheatTable():
     """
     The contents of a file. What Game Conqueror does not know is kept for saving.
@@ -242,6 +306,7 @@ class CheatTable():
         self.entries = []
         self.lua = ''
         self.symbols = [] # (name, address expression)
+        self.info = {}    # see get_info()
         self._root = None
 
     def is_new(self):
@@ -255,21 +320,10 @@ class CheatTable():
         """
         Raises TableError or OSError
         """
-        if os.path.getsize(path) > MAX_FILE_SIZE:
-            raise TableError(_('This file is too large.'))
-        with open(path, 'rb') as f:
-            data = f.read()
-        # tables do not need this, and it could make a small file huge
-        if re.search(rb'<!(DOCTYPE|ENTITY)', data):
-            raise TableError(_('This is not a cheat table.'))
-        try:
-            root = ElementTree.fromstring(data)
-        except (ElementTree.ParseError, ValueError, LookupError) as e:
-            raise TableError(_('This file is damaged or is not a cheat table: %s') % (e,)) from None
-        if root.tag != 'CheatTable':
-            raise TableError(_('This is not a cheat table.'))
+        root = read_root(path)
         table = cls()
         table._root = root
+        table.info = get_info(root)
         entries = root.find('CheatEntries')
         if entries is not None:
             table.entries = [Entry.from_element(i) for i in entries.findall('CheatEntry')]
@@ -281,9 +335,9 @@ class CheatTable():
                 table.symbols.append((name.strip(), address.strip()))
         return table
 
-    def save(self, path):
+    def to_bytes(self):
         """
-        Raises OSError. The old file is only replaced if everything worked.
+        Returns the contents of the file
         """
         used = set()
         entries = [i for entry in self.entries for i in entry.walk()]
@@ -304,18 +358,26 @@ class CheatTable():
         children.extend(entry.to_element() for entry in self.entries)
         # the signature is for the old contents
         for element in self._root if self._root is not None else []:
-            if element.tag not in ('CheatEntries', 'LuaScript', 'Signature'):
+            if element.tag not in ('CheatEntries', 'LuaScript', 'Signature', INFO_ELEMENT):
                 root.append(copy.deepcopy(element))
         if self.lua.strip():
             ElementTree.SubElement(root, 'LuaScript').text = self.lua
+        set_info(root, self.info)
         ElementTree.indent(root)
-        data = ElementTree.tostring(root, encoding='utf-8', xml_declaration=True) + b'\n'
-        write_file(path, data)
+        return root_to_bytes(root)
+
+    def save(self, path):
+        """
+        Raises OSError. The old file is only replaced if everything worked.
+        """
+        write_file(path, self.to_bytes())
 
 
-def write_file(path, data):
+def write_file(path, data, owner=None):
     """
     Replaces a file at once, and keeps its owner and permissions. Raises OSError.
+
+    owner: (user id, group id) that the file gets instead if this is run by root
     """
     path = os.path.realpath(path)
     directory = os.path.dirname(path)
@@ -332,7 +394,7 @@ def write_file(path, data):
             os.umask(umask)
             os.chmod(temporary, 0o666 & ~umask)
         if os.geteuid() == 0:
-            os.chown(temporary, old.st_uid, old.st_gid)
+            os.chown(temporary, *(owner or (old.st_uid, old.st_gid)))
         os.replace(temporary, path)
     except BaseException:
         os.unlink(temporary)
