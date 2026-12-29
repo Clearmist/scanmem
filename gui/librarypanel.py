@@ -614,11 +614,22 @@ class LibraryPanel():
         dialog.set_default_response(Gtk.ResponseType.OK)
         entry = Gtk.Entry(text=info.executable or (process['name'] if process else ''), activates_default=True,
                           hexpand=True, width_chars=30, placeholder_text=_('No executable'))
-        box = Gtk.Box(spacing=5, border_width=10)
-        box.pack_start(Gtk.Label(label=_('Executable:')), False, False, 0)
-        box.pack_start(entry, True, True, 0)
-        box.show_all()
-        dialog.get_content_area().add(box)
+        button = Gtk.Button(label=_('Use currently attached process'), sensitive=process is not None,
+                            halign=Gtk.Align.START)
+        def use_process(_button):
+            process = self.cheatlist.describe_process()
+            if process is None: # it has exited while the dialog was open
+                button.set_sensitive(False)
+            else:
+                entry.set_text(process['name'])
+            entry.grab_focus() # so that Enter confirms the dialog
+        button.connect('clicked', use_process)
+        grid = Gtk.Grid(column_spacing=5, row_spacing=5, border_width=10)
+        grid.attach(Gtk.Label(label=_('Executable:')), 0, 0, 1, 1)
+        grid.attach(entry, 1, 0, 1, 1)
+        grid.attach(button, 1, 1, 1, 1)
+        grid.show_all()
+        dialog.get_content_area().add(grid)
         entry.grab_focus() # this selects the text
         response = dialog.run()
         name = entry.get_text().strip()

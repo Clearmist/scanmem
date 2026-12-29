@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 18:15-0700\n"
+"POT-Creation-Date: 2026-12-29 09:42-0700\n"
 "PO-Revision-Date: 2023-02-18 10:52+0100\n"
 "Last-Translator: Temuri Doghonadze <temuri.doghonadze@gmail.com>\n"
 "Language-Team: \n"
@@ -344,7 +344,7 @@ msgstr "კარგი"
 #: ../gui/GameConqueror.py:1354 ../gui/GameConqueror.py:2069
 #: ../gui/cheatlist.py:841 ../gui/cheatlist.py:1192 ../gui/cheatlist.py:1376
 #: ../gui/cheatlist.py:1424 ../gui/librarypanel.py:612
-#: ../gui/librarypanel.py:667
+#: ../gui/librarypanel.py:678
 msgid "_Cancel"
 msgstr "_გაუქმება"
 
@@ -1310,7 +1310,7 @@ msgstr ""
 msgid "This is not a cheat list."
 msgstr "ეს მოტყუების სია არაა."
 
-#: ../gui/cheatlist.py:1778 ../gui/librarypanel.py:696
+#: ../gui/cheatlist.py:1778 ../gui/librarypanel.py:707
 #, python-format
 msgid "Cannot save the file: %s"
 msgstr "ფაილის შენახვა შეუძლებელია: %s"
@@ -1592,30 +1592,34 @@ msgstr "წაკითხვადი არაა"
 msgid "Cannot change the file: %s"
 msgstr "ფაილის შენახვა შეუძლებელია: %s"
 
-#: ../gui/librarypanel.py:618
+#: ../gui/librarypanel.py:617
+msgid "Use currently attached process"
+msgstr ""
+
+#: ../gui/librarypanel.py:628
 #, fuzzy
 msgid "Executable:"
 msgstr "წაკითხვადი არაა"
 
-#: ../gui/librarypanel.py:665
+#: ../gui/librarypanel.py:676
 #, python-format
 msgid "Do you want to delete \"%s\"?"
 msgstr ""
 
-#: ../gui/librarypanel.py:666
+#: ../gui/librarypanel.py:677
 #, fuzzy
 msgid "This cannot be undone."
 msgstr "ამის შეცვლა შეუძლებელია"
 
-#: ../gui/librarypanel.py:668
+#: ../gui/librarypanel.py:679
 msgid "_Delete"
 msgstr ""
 
-#: ../gui/librarypanel.py:689
+#: ../gui/librarypanel.py:700
 msgid "Export..."
 msgstr ""
 
-#: ../gui/librarypanel.py:949
+#: ../gui/librarypanel.py:960
 #, fuzzy
 msgid "Open in the cheat list"
 msgstr "მოტყუების სიაში დამატება"

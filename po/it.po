@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: scanmem 0.16~pre\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 18:15-0700\n"
+"POT-Creation-Date: 2026-12-29 09:42-0700\n"
 "PO-Revision-Date: 2017-07-17 22:22+0200\n"
 "Last-Translator: Andrea Stacchiotti <andreastacchiotti@gmail.com>\n"
 "Language-Team: Italiano <>\n"
@@ -341,7 +341,7 @@ msgstr "_OK"
 #: ../gui/GameConqueror.py:1354 ../gui/GameConqueror.py:2069
 #: ../gui/cheatlist.py:841 ../gui/cheatlist.py:1192 ../gui/cheatlist.py:1376
 #: ../gui/cheatlist.py:1424 ../gui/librarypanel.py:612
-#: ../gui/librarypanel.py:667
+#: ../gui/librarypanel.py:678
 msgid "_Cancel"
 msgstr "_Annulla"
 
@@ -1311,7 +1311,7 @@ msgstr ""
 msgid "This is not a cheat list."
 msgstr "Questa non è una lista dei trucchi."
 
-#: ../gui/cheatlist.py:1778 ../gui/librarypanel.py:696
+#: ../gui/cheatlist.py:1778 ../gui/librarypanel.py:707
 #, python-format
 msgid "Cannot save the file: %s"
 msgstr "Impossibile salvare il file: %s"
@@ -1594,30 +1594,34 @@ msgstr "Non leggibile"
 msgid "Cannot change the file: %s"
 msgstr "Impossibile salvare il file: %s"
 
-#: ../gui/librarypanel.py:618
+#: ../gui/librarypanel.py:617
+msgid "Use currently attached process"
+msgstr ""
+
+#: ../gui/librarypanel.py:628
 #, fuzzy
 msgid "Executable:"
 msgstr "Non leggibile"
 
-#: ../gui/librarypanel.py:665
+#: ../gui/librarypanel.py:676
 #, python-format
 msgid "Do you want to delete \"%s\"?"
 msgstr ""
 
-#: ../gui/librarypanel.py:666
+#: ../gui/librarypanel.py:677
 #, fuzzy
 msgid "This cannot be undone."
 msgstr "Questo non può essere modificato"
 
-#: ../gui/librarypanel.py:668
+#: ../gui/librarypanel.py:679
 msgid "_Delete"
 msgstr ""
 
-#: ../gui/librarypanel.py:689
+#: ../gui/librarypanel.py:700
 msgid "Export..."
 msgstr ""
 
-#: ../gui/librarypanel.py:949
+#: ../gui/librarypanel.py:960
 #, fuzzy
 msgid "Open in the cheat list"
 msgstr "Aggiungi alla lista dei trucchi"
