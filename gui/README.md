@@ -49,6 +49,11 @@ The interface is similar to the Windows-only Cheat Engine.
   * Selecting another process clears the matches in all tabs
 - Add a candidate address to the list below by double-click on it or use the context-menu
 - There you can edit the description and the value. Check the box in the "Active" column to lock the value
+- To copy the address of an entry in the cheat list, click it in the "Address" column and press Ctrl+C
+- Use "Scan near this address" in the context-menu of the cheat list to find related values, e.g. other items of an inventory
+  * Choose a distance. This opens a new tab with "Start" and "Stop" filled in, so you only have to enter the value and start the scan
+  * If several entries are selected, the range goes from the first address to the last one, with the distance added on both sides. Entries without a readable address are ignored
+  * The data type is selected as well if all selected entries have the same one. Signed and unsigned types of the same size count as the same
 - Use "Browse this address" in the context-menu of both lists to open the memory editor
   * The address and the bytes of the value you opened it for stay highlighted, so you can find your way back
   * The upper table has the opcodes. It only moves to an address if there is code
@@ -68,9 +73,12 @@ The interface is similar to the Windows-only Cheat Engine.
   * Values show `??` until their script is enabled and the game has loaded what they belong to
   * If a script is made for another version of the game, a message lists what was not found. Nothing is changed in the game then
   * Drag entries to move them or to put them into a group
+  * Press Delete to remove the selected entries. Ctrl+Z brings them back to their old place together with the entries below them. Press it again to undo earlier removals. This is possible until you load another file or start a new list
   * Save the list with the "Save" button or Ctrl+S. "unsaved changes" is shown next to it while there is something to save. Values and locks do not count, since the game changes values too
-  * Lists with scripts, groups or symbols are saved as `.ct` files. Cheat Engine can open these files too. The notes, the version, the store and the dates are in additional elements of the file (`GameConqueror` and `GameConquerorNotes`)
-  * Other lists are saved as JSON. Every address is an object in `cheats` with the properties `description`, `address`, `type`, `value` and `notes`. Strings and byte arrays also have their `length` in bytes. Addresses are saved as hexadecimal text, e.g. `"285645a6c"`, or relative to a program or library, e.g. `"GameAssembly.dll+5C586C8"`. Pointers also have `offsets`, e.g. `["B8", "0", "90", "60", "2C"]`, in the same order as in "Change address...". Names without a known extension are in quotes, e.g. `"\"game\"+1A2B"`. The value is `null` if it could not be read. `metadata.version` is the version of this format. `metadata` also has the `note` of the file and the times when it was `created` and `updated`. Files of older versions can still be opened
+  * The extension of a file decides its format. A `.json` file always stays JSON and a `.ct` file stays a cheat table. New lists are saved as `.json`, except for those that have the contents of a `.ct` file
+  * Cheat Engine can open `.ct` files too. To get one from a `.json` file, use "Export" in the cheat library and end the name with `.ct`. This also works in the other direction. The notes, the version, the store and the dates are in additional elements of the file (`GameConqueror` and `GameConquerorNotes`)
+  * In `.json` files, every address is an object in `cheats` with the properties `description`, `address`, `type`, `value` and `notes`. Strings and byte arrays also have their `length` in bytes. Addresses are saved as hexadecimal text, e.g. `"285645a6c"`, or relative to a program or library, e.g. `"GameAssembly.dll+5C586C8"`. Pointers also have `offsets`, e.g. `["B8", "0", "90", "60", "2C"]`, in the same order as in "Change address...". Names without a known extension are in quotes, e.g. `"\"game\"+1A2B"`. The value is `null` if it could not be read. `metadata.version` is the version of this format. It is `3` if the file has anything from the next point and `2` if not. `metadata` also has the `note` of the file and the times when it was `created` and `updated`. Files of older versions can still be opened
+  * Scripts in `.json` files are objects in `cheats` with the `type` `script` and their code in `script`. Groups have the type `group`. The entries below another one are in its own `cheats`. The Lua code of the file is in `lua`, and its symbols are in `symbols` with a `name` and an `address`. Addresses and offsets can also use symbols, e.g. `"gold+4"`. Everything else from a cheat table, such as colors, options, lists of choices and hotkeys, is in `cheat_engine` as objects with `name`, `attributes`, `text` and `children`
   * The `executable` property has the name and base address of the selected process. They are kept if no process is selected while you save. Its `version` is the version of the game, which can be entered in the cheat library. If that is empty, a text is saved that reminds you to add the version before you distribute the file. Its `store` is where the game comes from: `amazon`, `battlenet`, `ea`, `epic`, `gog`, `itch`, `microsoft`, `steam`, `ubisoft` or `other`. It is left out if no store was chosen
 - Click "Cheat library" to show the saved lists next to the main window
   * New lists are saved in `~/.local/share/gameconqueror/cheats/`, in a folder with the name of the selected program. The files belong to the user who started Game Conqueror, not to root
@@ -80,29 +88,40 @@ The interface is similar to the Windows-only Cheat Engine.
   * The files of the selected process are highlighted
   * To edit the name, the version or the note of a file, select it and click the cell again, press F2, or use the context-menu. This changes the file immediately
   * Set the store of a file in the same way or with "Set store" in the context-menu. The versions of a game from different stores often need different cheats. Choose the store that the game was bought from, also if another launcher starts it, e.g. Epic Games or GOG for games in Heroic. This is the same for Linux and Windows games. Choose "Other" for games that are not from any of the stores
-  * The version and the store of the game are detected when you select its process, and are shown next to its name. Saving the cheat list fills them in if the file does not have them yet. What you entered yourself is never changed
+  * The version and the store of the game are detected when you select its process, and are shown next to its name. Saving the cheat list fills them in if the file does not have them yet. Saving never changes what you entered yourself
+    * "Fill metadata" in the cheat library writes them to the selected file immediately. It can be used when a process is attached and a file is selected. It asks before it replaces a version or a store, and before it uses a process that is not the program of the file
     * The version comes from the files of the game (Unity, Unreal Engine, Godot, Source, Ren'Py, Electron or the properties of the Windows program), or from Heroic, Legendary or the installer of the store
     * Steam does not know the version of a game. If the game does not tell it either, the number of the Steam build is used, e.g. `build 27227031`. It is a different one after every update
     * Some games cannot be recognized, e.g. those with encrypted files. Enter their version in the library
   * Files that do not name their program, e.g. most tables of Cheat Engine, are listed first under "No executable". Drag a file to another group to move it there, or use "Set executable" in the context-menu. Both save the name of the program in the file and move it to the folder of that program. "Use currently attached process" in the dialog enters the name of the selected process. If the name is empty, the file goes back to "No executable"
   * "Set executable" does not move a file that is not saved in your library, but "Import" then copies it to the right folder. Dragging such a file to a group imports it into that group
   * "Add file" (Ctrl+O) lists files from other places without loading them. They can also be dropped on the cheat list or on the library. They stay where they are until "Import" copies them to the library
-  * "Export" saves a copy of the selected file somewhere else
+  * "Export" saves a copy of the selected file somewhere else. The file is converted if you change the extension of the name to `.json` or `.ct`. JSON files made from a cheat table have no values until you save them while the game is running. The other possible addresses from "Find permanent address..." are not exported
+  * "Edit Lua" opens the Lua code of the selected file in place of the library. "Save changes" writes it to the file. If the file is loaded, this is the same as "Lua code of the table..." in the cheat list. Both `.ct` and `.json` files can have Lua code
+  * "Edit raw text" opens the whole file as text. If the file is loaded, the cheat list is loaded again after you save the text. JSON files that consist of a single line are split into several lines
+  * Press Escape or click the empty space of the list to deselect the file. Escape also deselects the rows of the cheat list
 - The "Address" column of the cheat list shows if an entry can still be found after the game was started again
   * `GameAssembly.dll+5C586C8` is relative to a program or library, so it stays valid until the game is updated. Addresses that belong to one are added like this automatically
-  * `P->2851fb36c` is a pointer. The number is the place where it points to now
+  * `P->2851fb36c` is a pointer. The number is the place where it points to now. `P->??` means that it leads nowhere at the moment, for example because the game has not loaded the object yet
   * `2851fb36c` is a fixed address in memory that the game allocated. It is probably wrong after a restart
   * Point at an address of the first two kinds to see its definition and its current address
 - Use "Find permanent address..." in the context-menu of the cheat list to keep a value after a restart of the game
   * This is for entries with a fixed address. The search starts immediately and has no settings. The game can keep running
   * Then close the game, start it again and load your save. The window notices this, attaches to the game and asks for the value that the game shows now. This removes the addresses that only worked by chance
+  * The window asks for more restarts until one address is left or a restart removes none. Several addresses can be permanent, so at least two restarts are needed to accept more than one. Change something between the restarts if you can, such as the save that you load. This removes addresses that only work in some situations
   * If no address has that value even though it is right, choose "Search more thoroughly" or "Start over". Scan for the value again and use "Find permanent address..." on the new entry. That search is then a thorough one
   * If several addresses have that value, change it in the game and enter the new one
   * The entry only gets the new address after this check. If no address has the value, or if you cancel, it keeps the old one
-  * "Skip the check" uses the most likely address without knowing if it is right
-  * The other addresses are forgotten when the window is closed. Save the cheat list to keep the one that was found
+  * "Use the best one now" ends this early with the most likely address. It may stop working after a restart
+  * The other possible addresses are kept with the entry, up to 1000 of them. If the address stops working, use "Find permanent address..." on the entry again. This checks the others without a new scan
+  * Save the cheat list to keep the address and the other possible ones. Changing the address by hand removes the others
 - Use the context-menu of the cheat list to create scripts and groups, to edit a script or to make a pointer with "Change address..."
-- "Manually add an entry" also takes symbols, places in a file such as `game.exe+1A2B`, and offsets for pointers. It shows the address that they lead to
+- "Lua code of the table..." in the same menu opens the code in place of the cheat library
+  * "Save changes" puts the code into the cheat list and asks whether to run it. Save the cheat list to write it to the file
+  * "Reset changes" goes back to the code that was saved last. Ctrl+Z undoes this too
+  * Ctrl+Z undoes a change, and Ctrl+Shift+Z or Ctrl+Y redoes it. This also works in the window of "Edit script..."
+  * Press Escape or click the cross to return to the library. Unsaved code stays there if you hide the panel with "Cheat library"
+- "Manually add an entry" also takes symbols, places in a file such as `game.exe+1A2B`, and offsets for pointers. It shows the address that they lead to. Hexadecimal numbers are converted to upper case, and names keep their case
 - Click the settings icon at the top left to choose the theme, the language, and the columns of both lists
   * Check the columns to show. Drag them or use the arrow buttons to change their order. "Address" and "Value" are always shown first
   * "Previous" is the value during the last scan

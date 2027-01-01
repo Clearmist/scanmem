@@ -15,6 +15,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
+import codecs
 import datetime
 import json
 import os
@@ -26,6 +27,10 @@ from cheattable import TableError, write_file
 
 EXTENSIONS = ('.json', '.ct')
 DEFAULT_NAME = 'cheats'
+# of the JSON files: 1 has arrays in 'cheat_list' and no metadata, 2 has only values, and 3 can have
+# everything that is in a cheat table
+LIST_VERSION = 3
+SIMPLE_LIST_VERSION = 2 # still written if that is enough
 # saved in JSON files without a version, not translated because clean_version() looks for it
 DEFAULT_GAME_VERSION = '<place the game version here before distributing>'
 # where a build of a game comes from: what is saved -> name. The builds of a game often have other addresses.
@@ -134,6 +139,66 @@ def get_program_name(executable):
     return re.sub(r'\.exe$', '', executable, flags=re.IGNORECASE)
 
 
+def count_cheats(rows):
+    """
+    Returns the number of values in the rows of a JSON file, which can have other rows below them
+    """
+    count = 0
+    rows = list(rows)
+    while rows:
+        row = rows.pop()
+        if isinstance(row, dict):
+            count += row.get('type') not in (cheattable.GROUP, cheattable.SCRIPT)
+            children = row.get('cheats')
+            rows += children if isinstance(children, list) else []
+        else: # the first version of the format
+            count += 1
+    return count
+
+
+def remove_candidates(data):
+    """
+    Returns the contents of a file without the other possible pointers of its entries. They are only
+    useful for finding a permanent address. The contents are not changed if there are none.
+    """
+    try:
+        root = cheattable.parse_root(data)
+    except TableError:
+        pass # it is JSON or damaged
+    else:
+        if not cheattable.remove_candidates(root):
+            return data
+        signature = root.find('Signature')
+        if signature is not None: # it is for the old contents
+            root.remove(signature)
+        return cheattable.root_to_bytes(root)
+    try:
+        contents = json.loads(data)
+    except (ValueError, RecursionError):
+        return data
+    has_changed = False
+    rows = [contents] # the file has its rows under the same name as a row
+    while rows:
+        row = rows.pop()
+        if isinstance(row, dict):
+            if row is not contents and 'candidates' in row:
+                del row['candidates']
+                has_changed = True
+            children = row.get('cheats')
+            rows += children if isinstance(children, list) else []
+    return json.dumps(contents).encode() if has_changed else data
+
+
+def read_lua(path):
+    """
+    Returns the Lua code of a file. Raises TableError or OSError.
+    """
+    if is_table_file(path):
+        return cheattable.CheatTable.load(path).lua
+    lua = read_json(path).get('lua')
+    return lua if isinstance(lua, str) else ''
+
+
 class FileInfo():
     """
     What the library shows about a file. Raises OSError if the file does not exist.
@@ -166,13 +231,67 @@ class FileInfo():
             executable = get_object(data, 'executable')
             info = {**get_object(data, 'metadata'), 'version': executable.get('version'),
                     'store': executable.get('store')}
-            self.cheats = len(data.get('cheats', data.get('cheat_list')))
+            self.cheats = count_cheats(data.get('cheats', data.get('cheat_list')))
             self.executable = get_text(executable, 'name')
         self.version = clean_version(get_text(info, 'version'))
         self.store = clean_store(get_text(info, 'store'))
         self.note = get_text(info, 'note')
         self.updated = parse_time(get_text(info, 'updated')) or self.updated
         self.created = parse_time(get_text(info, 'created')) or min(self.created, self.updated)
+
+
+class TextFile():
+    """
+    The contents of a file as a text to edit. Raises TableError if it is not a text, and OSError.
+    """
+    def __init__(self, files, path):
+        self._library = files
+        self.path = path
+        if os.path.getsize(path) > cheattable.MAX_FILE_SIZE:
+            raise TableError(_('This file is too large.'))
+        self._data = self._read()
+        self._encoding = 'utf-8'
+        for encoding, marks in (('utf-8-sig', (codecs.BOM_UTF8,)),
+                                ('utf-16', (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))):
+            if self._data.startswith(marks):
+                self._encoding = encoding
+        try:
+            text = self._data.decode(self._encoding)
+        except UnicodeDecodeError:
+            text = '\0'
+        if '\0' in text: # a text widget cannot show it
+            raise TableError(_('This file cannot be edited as text.'))
+        self._has_crlf = '\r\n' in text
+        self.text = self._split_json(text.replace('\r\n', '\n'))
+
+    def _read(self):
+        with open(self.path, 'rb') as f:
+            return f.read()
+
+    # Game Conqueror writes JSON as a single line, which nobody can edit
+    @staticmethod
+    def _split_json(text):
+        if '\n' in text.strip():
+            return text
+        try:
+            return json.dumps(json.loads(text), indent=2) + '\n'
+        except (ValueError, RecursionError):
+            return text
+
+    def was_changed(self):
+        """
+        Did something else change the file after it was read or written here? Raises OSError.
+        """
+        return self._read() != self._data
+
+    def write(self, text):
+        """
+        Replaces the contents of the file. Raises OSError.
+        """
+        text = text.replace('\r\n', '\n')
+        data = (text.replace('\n', '\r\n') if self._has_crlf else text).encode(self._encoding)
+        self._library.write(self.path, data)
+        self._data = data
 
 
 class Library():
@@ -385,9 +504,14 @@ class Library():
             except OSError:
                 pass # it has other files
 
-    def export(self, path, new_path):
+    def export(self, path, new_path, data=None):
+        """
+        Writes a copy of a file without the other possible pointers of its entries
+
+        data: the contents for the copy if they are not the same, e.g. in another format
+        """
         if os.path.realpath(path) != os.path.realpath(new_path):
-            write_file(new_path, self._read(path), self.owner)
+            write_file(new_path, remove_candidates(self._read(path) if data is None else data), self.owner)
 
     def set_info(self, path, **changes):
         """
@@ -396,9 +520,15 @@ class Library():
         """
         self.write(path, self._change_info(path, changes))
 
+    def set_lua(self, path, lua):
+        """
+        Changes the Lua code in a file and nothing else but the dates. Also raises TableError.
+        """
+        self.write(path, self._change_info(path, {}, lua))
+
     # Return the new contents of the file
     @staticmethod
-    def _change_info(path, changes):
+    def _change_info(path, changes, lua=None):
         old = FileInfo(path)
         if old.error:
             raise TableError(old.error)
@@ -410,6 +540,8 @@ class Library():
             root = cheattable.read_root(path)
             address = {'base_address': ''} if is_other else {}
             cheattable.set_info(root, {**cheattable.get_info(root), **dates, **address, **changes})
+            if lua is not None:
+                cheattable.set_lua(root, lua)
             signature = root.find('Signature')
             if signature is not None: # it is for the old contents
                 root.remove(signature)
@@ -420,6 +552,12 @@ class Library():
         if 'note' in changes:
             metadata['note'] = changes['note']
         contents['metadata'] = metadata
+        if lua is not None:
+            contents.pop('lua', None)
+            if lua.strip():
+                contents['lua'] = lua
+                if metadata['version'] == SIMPLE_LIST_VERSION: # older programs would ignore the code
+                    metadata['version'] = LIST_VERSION
         if not changes.keys().isdisjoint(('version', 'store', 'executable')):
             executable = {'name': None, 'base_address': None, 'version': DEFAULT_GAME_VERSION,
                           **get_object(contents, 'executable')}

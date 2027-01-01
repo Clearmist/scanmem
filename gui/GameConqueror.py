@@ -1109,9 +1109,16 @@ class GameConqueror():
     # Main window
 
     def main_window_key_press_event_cb(self, window, event, data=None):
+        editor = self.cheatlist.lua_editor or self.library_panel.editor # only one can be open
+        focus = window.get_focus()
+        if (editor is not None and focus is not None and focus.is_ancestor(editor.widget)
+                and editor.widget.is_sensitive() and editor.handle_key(event)):
+            return True
         pressedkey = Gdk.keyval_name(Gdk.keyval_to_lower(event.keyval))
         modifiers = event.state & Gtk.accelerator_get_default_mod_mask()
         if modifiers == 0 and pressedkey == 'F2':
+            if self.library_panel.has_focused_file():
+                return False # the library edits the file
             action = lambda: self.rename_tab(self.current_tab)
         elif modifiers != Gdk.ModifierType.CONTROL_MASK:
             return False
@@ -1228,6 +1235,16 @@ class GameConqueror():
         pressedkey = Gdk.keyval_name(keycode)
         if pressedkey in {'Delete', 'BackSpace'}:
             self.cheatlist.remove_selected()
+        elif (Gdk.keyval_to_lower(keycode) == Gdk.KEY_z and cheatlist_tv.is_focus() # and not the input of a cell
+                and event.state & Gtk.accelerator_get_default_mod_mask() == Gdk.ModifierType.CONTROL_MASK):
+            self.cheatlist.undo_remove()
+            return True
+        elif (Gdk.keyval_to_lower(keycode) == Gdk.KEY_c and cheatlist_tv.is_focus()
+                and event.state & Gtk.accelerator_get_default_mod_mask() == Gdk.ModifierType.CONTROL_MASK):
+            return self.cheatlist.copy_focused_address()
+        elif pressedkey == 'Escape' and not event.state & Gtk.accelerator_get_default_mod_mask():
+            cheatlist_tv.get_selection().unselect_all()
+            return True
         elif pressedkey == 'j' and (event.state & Gdk.ModifierType.CONTROL_MASK):
             self.scanresult_tv.grab_focus()
             if self.scanresult_tv.get_cursor()[0] is not None:
@@ -1498,6 +1515,15 @@ class GameConqueror():
         misc.combobox_set_active_item(self.scan_data_type_combobox, 'int%d'%(bits,))
         self.scan_type_combobox.set_active_id('exact')
         self.do_scan()
+
+    # open a new tab for a scan between two addresses, the user only has to enter the value
+    # data_type: one of SCAN_VALUE_TYPES, or None to keep the one of the current tab
+    def prepare_scan(self, start, stop, data_type):
+        self.add_tab()
+        self.set_scan_range(start, min(stop, MAX_ADDRESS))
+        if data_type is not None:
+            misc.combobox_set_active_item(self.scan_data_type_combobox, data_type)
+        self.focus_value_input()
 
     # show a value in the memory editor, and highlight it to make it easy to find again
     # expression: the text and the offsets of an entry that is not a plain number
@@ -1781,6 +1807,14 @@ class GameConqueror():
 
         # this also unlocks all entries, and forgets the scripts of another process
         self.cheatlist.set_process(self.pid)
+
+    def detect_game_info(self):
+        """
+        Looks for the version and the store of the selected process again and returns them
+        """
+        if self.pid != 0 and self.process is not None:
+            self.set_game_info(gameinfo.find_game_info(self.process))
+        return self.game_info
 
     # show the version and the store of the game, new files in the cheat library get them too
     def set_game_info(self, info):
@@ -2332,7 +2366,8 @@ class GameConqueror():
     def main_window_delete_event_cb(self, window, event, data=None):
         # a scan does not keep the window open, but other work does
         if not self.closes_after_scan and (self.stop_button.get_visible() or not self.is_scanning):
-            self.cheatlist.when_saved(self.disable_scripts_and_close)
+            if self.library_panel.confirm_close_editor():
+                self.cheatlist.when_saved(self.disable_scripts_and_close)
         return True
 
     def disable_scripts_and_close(self):

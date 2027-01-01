@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 09:42-0700\n"
+"POT-Creation-Date: 2027-01-01 14:48-0700\n"
 "PO-Revision-Date: 2023-02-18 10:52+0100\n"
 "Last-Translator: Temuri Doghonadze <temuri.doghonadze@gmail.com>\n"
 "Language-Team: \n"
@@ -103,11 +103,11 @@ msgstr "პარამეტრები"
 msgid "Select a process (CTRL+F)"
 msgstr "აირჩიეთ პროცესი (CTRL+F)"
 
-#: ../gui/GameConqueror.ui.h:22 ../gui/GameConqueror.py:1758
+#: ../gui/GameConqueror.ui.h:22 ../gui/GameConqueror.py:1782
 msgid "Select a process"
 msgstr "აირჩიეთ პროცესი"
 
-#: ../gui/GameConqueror.ui.h:23 ../gui/GameConqueror.py:1757
+#: ../gui/GameConqueror.ui.h:23 ../gui/GameConqueror.py:1781
 msgid "No process selected"
 msgstr "პროცესი არჩეული არაა"
 
@@ -322,7 +322,7 @@ msgstr "ჩანაწერის ხელით დამატება"
 msgid "_Add"
 msgstr "_დამატება"
 
-#: ../gui/GameConqueror.ui.h:78 ../gui/GameConqueror.py:1355
+#: ../gui/GameConqueror.ui.h:78 ../gui/GameConqueror.py:1370
 msgid "_Close"
 msgstr "დახურვა"
 
@@ -334,17 +334,17 @@ msgstr "_წანაცვლებები:"
 msgid "Result:"
 msgstr "შედეგი:"
 
-#: ../gui/GameConqueror.ui.h:81 ../gui/GameConqueror.py:1328
-#: ../gui/GameConqueror.py:2070 ../gui/cheatlist.py:842
-#: ../gui/librarypanel.py:613
+#: ../gui/GameConqueror.ui.h:81 ../gui/GameConqueror.py:1343
+#: ../gui/GameConqueror.py:2102 ../gui/cheatlist.py:1081
+#: ../gui/librarypanel.py:726
 msgid "_OK"
 msgstr "კარგი"
 
-#: ../gui/GameConqueror.ui.h:82 ../gui/GameConqueror.py:1327
-#: ../gui/GameConqueror.py:1354 ../gui/GameConqueror.py:2069
-#: ../gui/cheatlist.py:841 ../gui/cheatlist.py:1192 ../gui/cheatlist.py:1376
-#: ../gui/cheatlist.py:1424 ../gui/librarypanel.py:612
-#: ../gui/librarypanel.py:678
+#: ../gui/GameConqueror.ui.h:82 ../gui/GameConqueror.py:1342
+#: ../gui/GameConqueror.py:1369 ../gui/GameConqueror.py:2101
+#: ../gui/cheatlist.py:1080 ../gui/cheatlist.py:1519 ../gui/cheatlist.py:1707
+#: ../gui/cheatlist.py:1755 ../gui/librarypanel.py:725
+#: ../gui/librarypanel.py:838
 msgid "_Cancel"
 msgstr "_გაუქმება"
 
@@ -417,7 +417,7 @@ msgid "Cheat list columns"
 msgstr "მოტყუების სიის სვეტები"
 
 #. it is made from the type and the value
-#: ../gui/GameConqueror.ui.h:99 ../gui/cheatlist.py:336
+#: ../gui/GameConqueror.ui.h:99 ../gui/cheatlist.py:440
 msgid "Value (hex)"
 msgstr "მნიშვნელობა (hex)"
 
@@ -708,17 +708,17 @@ msgstr "წინა"
 
 #. init columns
 #. a translation may have wide characters, so it is not a part of the header text
-#: ../gui/GameConqueror.py:471 ../gui/GameConqueror.py:2052
-#: ../gui/cheatlist.py:327 ../gui/cheatlist.py:850 ../gui/codeview.py:70
+#: ../gui/GameConqueror.py:471 ../gui/GameConqueror.py:2084
+#: ../gui/cheatlist.py:431 ../gui/cheatlist.py:1089 ../gui/codeview.py:70
 #: ../gui/codeview.py:75 ../gui/codeview.py:79 ../gui/hexview.py:122
 msgid "Address"
 msgstr "მისამართი"
 
-#: ../gui/GameConqueror.py:475 ../gui/cheatlist.py:338
+#: ../gui/GameConqueror.py:475 ../gui/cheatlist.py:442
 msgid "Value"
 msgstr "მნიშვნელობა"
 
-#: ../gui/GameConqueror.py:566 ../gui/cheatlist.py:384
+#: ../gui/GameConqueror.py:566 ../gui/cheatlist.py:488
 msgid "Browse this address"
 msgstr "ამ მისამართის დათვალიერება"
 
@@ -731,94 +731,94 @@ msgid "Remove this match"
 msgstr "ამ დამთხვევის წაშლა"
 
 #. the tab it was opened for
-#: ../gui/GameConqueror.py:580 ../gui/GameConqueror.py:1326
+#: ../gui/GameConqueror.py:580 ../gui/GameConqueror.py:1341
 msgid "Rename tab"
 msgstr "ჩანართის გადარქმევა"
 
-#: ../gui/GameConqueror.py:581 ../gui/GameConqueror.py:1288
+#: ../gui/GameConqueror.py:581 ../gui/GameConqueror.py:1303
 msgid "Close tab"
 msgstr "ჩანართის დახურვა"
 
 #. keep the matches
-#: ../gui/GameConqueror.py:643 ../gui/GameConqueror.py:781
-#: ../gui/GameConqueror.py:1036 ../gui/GameConqueror.py:1493
-#: ../gui/GameConqueror.py:2096 ../gui/cheatlist.py:109 ../gui/cheatlist.py:183
-#: ../gui/cheatlist.py:1139
+#: ../gui/GameConqueror.py:644 ../gui/GameConqueror.py:782
+#: ../gui/GameConqueror.py:1037 ../gui/GameConqueror.py:1508
+#: ../gui/GameConqueror.py:2128 ../gui/cheatlist.py:167 ../gui/cheatlist.py:241
+#: ../gui/cheatlist.py:1446
 msgid "Please select a process"
 msgstr "გთხოვთ აირჩიოთ პროცესი"
 
-#: ../gui/GameConqueror.py:656
+#: ../gui/GameConqueror.py:657
 msgid "Invalid address"
 msgstr "არასწორი მისამართი"
 
-#: ../gui/GameConqueror.py:674 ../gui/GameConqueror.py:1635
+#: ../gui/GameConqueror.py:675 ../gui/GameConqueror.py:1659
 msgid "Please enter a valid address."
 msgstr "შეიყვანეთ სწორი მისამართი."
 
-#: ../gui/GameConqueror.py:753
+#: ../gui/GameConqueror.py:754
 msgid "unsaved changes"
 msgstr ""
 
-#: ../gui/GameConqueror.py:972
+#: ../gui/GameConqueror.py:973
 msgid "Data type"
 msgstr "მონაცემების ტიპი"
 
-#: ../gui/GameConqueror.py:972
+#: ../gui/GameConqueror.py:973
 msgid "Other names"
 msgstr "სხვა სახელები"
 
-#: ../gui/GameConqueror.py:972 ../gui/cheatlist.py:318
+#: ../gui/GameConqueror.py:973 ../gui/cheatlist.py:422
 msgid "Description"
 msgstr "აღწერა"
 
 #. from the lowest signed to the highest unsigned number
-#: ../gui/GameConqueror.py:978
+#: ../gui/GameConqueror.py:979
 #, python-format
 msgid "%s to %s"
 msgstr "%s-დან %s-მდე"
 
-#: ../gui/GameConqueror.py:1254
+#: ../gui/GameConqueror.py:1269
 #, python-format
 msgid "Cannot save the settings: %s"
 msgstr "პარამეტრების შენახვა შეუძლებელია: %s"
 
-#: ../gui/GameConqueror.py:1270
+#: ../gui/GameConqueror.py:1285
 #, python-format
 msgid "Scan %d"
 msgstr "სკანირება %d"
 
-#: ../gui/GameConqueror.py:1333
+#: ../gui/GameConqueror.py:1348
 msgid "Tab name:"
 msgstr "ჩანართის სახელი:"
 
-#: ../gui/GameConqueror.py:1353
+#: ../gui/GameConqueror.py:1368
 #, python-format
 msgid "Close \"%s\"? Its matches will be lost."
 msgstr "დავხუროთ \"%s\"? მისი დამთხვევები დაიკარგება."
 
-#: ../gui/GameConqueror.py:1474 ../gui/autoasm.py:548 ../gui/misc.py:209
+#: ../gui/GameConqueror.py:1489 ../gui/autoasm.py:548 ../gui/misc.py:209
 #, python-format
 msgid "%s is too bulky for %s"
 msgstr "%s ძალიან დიდია %s-სთვის"
 
-#: ../gui/GameConqueror.py:1482 ../gui/autoasm.py:534 ../gui/misc.py:83
+#: ../gui/GameConqueror.py:1497 ../gui/autoasm.py:534 ../gui/misc.py:83
 #: ../gui/misc.py:89 ../gui/misc.py:156 ../gui/misc.py:177 ../gui/misc.py:185
 #: ../gui/target.py:95
 #, python-format
 msgid "Bad value: %s"
 msgstr "არასწორი მნიშვნელობა: %s"
 
-#: ../gui/GameConqueror.py:1484
+#: ../gui/GameConqueror.py:1499
 #, python-format
 msgid "Number of bytes that must be entered: %d"
 msgstr "შესაყვანი ბაიტების რაოდენობა: %d"
 
-#: ../gui/GameConqueror.py:1490
+#: ../gui/GameConqueror.py:1505
 msgid "Unknown architecture, you may report to developers"
 msgstr "არქიტექტურა უცნობია. შეგიძლიათ, პროგრამისტებს დაუკავშირდეთ"
 
-#: ../gui/GameConqueror.py:1522 ../gui/GameConqueror.py:1759
-#: ../gui/cheatlist.py:201
+#: ../gui/GameConqueror.py:1546 ../gui/GameConqueror.py:1783
+#: ../gui/cheatlist.py:259
 msgid ""
 "Cannot retrieve memory maps of that process, maybe it has exited (crashed), "
 "or you don't have enough privileges"
@@ -827,97 +827,97 @@ msgstr ""
 "(ავარიულად), ან საკმარისი პრივილეგიები არ გაგაჩნიათ"
 
 #. not readable
-#: ../gui/GameConqueror.py:1533
+#: ../gui/GameConqueror.py:1557
 #, python-format
 msgid "Address %x is not readable"
 msgstr "მისამართი %x წაკითხვადი არაა"
 
-#: ../gui/GameConqueror.py:1536
+#: ../gui/GameConqueror.py:1560
 #, python-format
 msgid "Address %x is not valid"
 msgstr "მისამართი %x არასწორია"
 
-#: ../gui/GameConqueror.py:1545
+#: ../gui/GameConqueror.py:1569
 msgid "Cannot find a readable region"
 msgstr "წაკითხვადი რეგიონის მოძებნა შეუძლებელია"
 
-#: ../gui/GameConqueror.py:1550
+#: ../gui/GameConqueror.py:1574
 msgid "Cannot read memory"
 msgstr "მეხსიერებიდან წაკითხვის შეცდომა"
 
-#: ../gui/GameConqueror.py:1638 ../gui/GameConqueror.py:1656
+#: ../gui/GameConqueror.py:1662 ../gui/GameConqueror.py:1680
 msgid "No Description"
 msgstr "აღწერის გარეშე"
 
-#: ../gui/GameConqueror.py:1664
+#: ../gui/GameConqueror.py:1688
 msgid "Process"
 msgstr "პროცესი"
 
-#: ../gui/GameConqueror.py:1679
+#: ../gui/GameConqueror.py:1703
 msgid "User"
 msgstr "მომხმარებელი"
 
-#: ../gui/GameConqueror.py:1801
+#: ../gui/GameConqueror.py:1833
 #, python-format
 msgid "%d (exited) - %s"
 msgstr ""
 
-#: ../gui/GameConqueror.py:1810 ../gui/GameConqueror.py:1846
+#: ../gui/GameConqueror.py:1842 ../gui/GameConqueror.py:1878
 #, fuzzy, python-format
 msgid "%s has exited."
 msgstr "%s-ს სიგრძე არ აქვს"
 
-#: ../gui/GameConqueror.py:1812
+#: ../gui/GameConqueror.py:1844
 msgid "Its locked values and scripts were turned off."
 msgstr ""
 
-#: ../gui/GameConqueror.py:1849
+#: ../gui/GameConqueror.py:1881
 #, python-format
 msgid "%s is running again. Attaching to it resets the scans in all tabs."
 msgstr ""
 
-#: ../gui/GameConqueror.py:1974
+#: ../gui/GameConqueror.py:2006
 msgid "The start address is above the stop address."
 msgstr "საწყისი მისამართი საბოლოო მისამართზე მეტია."
 
-#: ../gui/GameConqueror.py:1997
+#: ../gui/GameConqueror.py:2029
 #, python-format
 msgid "Regions: %s (%s)"
 msgstr "რეგიონები: %s (%s)"
 
-#: ../gui/GameConqueror.py:2001
+#: ../gui/GameConqueror.py:2033
 msgid "Invalid range"
 msgstr "არასწორი დიაპაზონი"
 
-#: ../gui/GameConqueror.py:2033
+#: ../gui/GameConqueror.py:2065
 msgid "Not readable"
 msgstr "წაკითხვადი არაა"
 
-#: ../gui/GameConqueror.py:2053
+#: ../gui/GameConqueror.py:2085
 msgid "Size"
 msgstr "ზომა"
 
-#: ../gui/GameConqueror.py:2055 ../gui/cheatlist.py:331
+#: ../gui/GameConqueror.py:2087 ../gui/cheatlist.py:435
 msgid "Type"
 msgstr "ტიპი"
 
-#: ../gui/GameConqueror.py:2056
+#: ../gui/GameConqueror.py:2088
 msgid "Access"
 msgstr "წვდომა"
 
-#: ../gui/GameConqueror.py:2057
+#: ../gui/GameConqueror.py:2089
 msgid "Status"
 msgstr "მდგომარეობა"
 
-#: ../gui/GameConqueror.py:2058
+#: ../gui/GameConqueror.py:2090
 msgid "File"
 msgstr "ფაილი"
 
-#: ../gui/GameConqueror.py:2067
+#: ../gui/GameConqueror.py:2099
 msgid "Choose region"
 msgstr "აირჩიეთ რეგიონი"
 
-#: ../gui/GameConqueror.py:2076
+#: ../gui/GameConqueror.py:2108
 msgid ""
 "These are the regions of the current search scope. If you select several of "
 "them, the range goes from the first one to the last one."
@@ -925,7 +925,7 @@ msgstr ""
 "ეს არის ძებნის მიმდინარე დიაპაზონის რეგიონები. თუ რამდენიმეს აირჩევთ, "
 "მისამართების დიაპაზონი პირველიდან ბოლომდე გაგრძელდება."
 
-#: ../gui/GameConqueror.py:2119
+#: ../gui/GameConqueror.py:2151
 msgid ""
 "There is no memory to scan. Check the search scope, the address range, and "
 "whether the process is still running."
@@ -933,12 +933,12 @@ msgstr ""
 "დასასკანირებელი მეხსიერება არ არის. შეამოწმეთ ძებნის დიაპაზონი, მისამართების "
 "დიაპაზონი და ის, ჯერ კიდევ მუშაობს თუ არა პროცესი."
 
-#: ../gui/GameConqueror.py:2190
+#: ../gui/GameConqueror.py:2225
 #, python-format
 msgid "Found: %s"
 msgstr "მოიძებნა: %s"
 
-#: ../gui/GameConqueror.py:2342
+#: ../gui/GameConqueror.py:2387
 msgid ""
 "Version of scanmem mismatched, you may encounter problems. Please make sure "
 "you are using the same version of GameConqueror as scanmem."
@@ -946,19 +946,19 @@ msgstr ""
 "Scanmem-ის ვერსია არ ემთხვევა. შეიძლება პრობლემები შეგექმნათ. დარწმუნდით, "
 "რომ GameConqueror-ის და scanmem-ის იგივე ვერსიებს იყენებთ."
 
-#: ../gui/GameConqueror.py:2348
+#: ../gui/GameConqueror.py:2393
 msgid "A GUI for scanmem, a game hacking tool"
 msgstr "ინტერფეისის წინაბოლო scanmem-სთვის.. ის თამაშის დასაჰაკი პროგრამაა"
 
-#: ../gui/GameConqueror.py:2349
+#: ../gui/GameConqueror.py:2394
 msgid "Report bugs to "
 msgstr "შეცდომების შესახებ მიწერეთ "
 
-#: ../gui/GameConqueror.py:2351
+#: ../gui/GameConqueror.py:2396
 msgid "prefill the search box"
 msgstr "ძებნის ზოლის წინასწარი შევსება"
 
-#: ../gui/GameConqueror.py:2353
+#: ../gui/GameConqueror.py:2398
 msgid "PID of the process"
 msgstr "პროცესის PID-ით"
 
@@ -1094,12 +1094,12 @@ msgstr "%s ძალიან პატარაა, საჭიროა %d �
 msgid "The memory at %X is not accessible"
 msgstr "მეხსიერება მისამართზე %X ხელმისაწვდომი არაა"
 
-#: ../gui/autoasm.py:707 ../gui/autoasm.py:749 ../gui/target.py:370
+#: ../gui/autoasm.py:707 ../gui/autoasm.py:749 ../gui/target.py:413
 #, python-format
 msgid "Unknown name: %s"
 msgstr "უცნობი სახელი: %s"
 
-#: ../gui/cheatlist.py:82
+#: ../gui/cheatlist.py:127
 msgid ""
 "The address can be a hexadecimal number, a symbol of a script, or a module-"
 "relative place in a file.\n"
@@ -1123,123 +1123,141 @@ msgstr ""
 "მისამართზე მდებარე მაჩვენებელს, მეორე წანაცვლება კი იქ ნაპოვნ მაჩვენებელს. "
 "გამოყავით წანაცვლებები მძიმეებით."
 
-#: ../gui/cheatlist.py:130
+#: ../gui/cheatlist.py:188
 msgid "Unsupported unsafe command."
 msgstr "მხარდაუჭერელი სახიფათო ბრძანება."
 
-#: ../gui/cheatlist.py:133
+#: ../gui/cheatlist.py:191
 #, python-format
 msgid "%s and %d more"
 msgstr "%s და კიდევ %d"
 
-#: ../gui/cheatlist.py:135 ../gui/ctlua.py:752
+#: ../gui/cheatlist.py:193 ../gui/ctlua.py:752
 #, python-format
 msgid "%s (line %d)"
 msgstr "%s (ხაზი %d)"
 
-#: ../gui/cheatlist.py:137
+#: ../gui/cheatlist.py:195
 msgid "Error:"
 msgstr "შეცდომა:"
 
-#: ../gui/cheatlist.py:137
+#: ../gui/cheatlist.py:195
 msgid "Command:"
 msgstr "ბრძანება:"
 
-#: ../gui/cheatlist.py:137
+#: ../gui/cheatlist.py:195
 msgid "Line:"
 msgstr "ხაზი:"
 
-#: ../gui/cheatlist.py:316
+#: ../gui/cheatlist.py:420
 msgid "Active"
 msgstr "აქტიური"
 
-#: ../gui/cheatlist.py:340
+#: ../gui/cheatlist.py:444
 msgid "Notes"
 msgstr ""
 
-#: ../gui/cheatlist.py:385
+#: ../gui/cheatlist.py:489
 msgid "Copy address"
 msgstr "მისამართის კოპირება"
 
-#: ../gui/cheatlist.py:386
+#: ../gui/cheatlist.py:490
+#, fuzzy
+msgid "Scan near this address"
+msgstr "ამ მისამართის სკანირება"
+
+#. has a submenu
+#: ../gui/cheatlist.py:491
 msgid "Find permanent address..."
 msgstr "მუდმივი მისამართის პოვნა..."
 
-#: ../gui/cheatlist.py:387
+#: ../gui/cheatlist.py:492
 msgid "Change address..."
 msgstr "მისამართის შეცვლა..."
 
-#: ../gui/cheatlist.py:388
+#: ../gui/cheatlist.py:493
 msgid "Edit script..."
 msgstr "სკრიპტის ჩასწორება..."
 
-#: ../gui/cheatlist.py:390
+#: ../gui/cheatlist.py:495
 msgid "New script..."
 msgstr "ახალი სკრიპტი..."
 
-#: ../gui/cheatlist.py:391 ../gui/cheatlist.py:899
+#: ../gui/cheatlist.py:496 ../gui/cheatlist.py:1145
 msgid "New group"
 msgstr "ახალი ჯგუფი"
 
-#: ../gui/cheatlist.py:392
+#: ../gui/cheatlist.py:497
 msgid "Lua code of the table..."
 msgstr "ცხრილის Lua კოდი..."
 
-#: ../gui/cheatlist.py:394
+#: ../gui/cheatlist.py:499
 msgid "Remove this entry"
 msgstr "ამ ჩანაწერის წაშლა"
 
-#: ../gui/cheatlist.py:600
+#: ../gui/cheatlist.py:506
+msgid "± 256 bytes"
+msgstr ""
+
+#: ../gui/cheatlist.py:506
+msgid "± 4 KiB"
+msgstr ""
+
+#: ../gui/cheatlist.py:507
+msgid "± 64 KiB"
+msgstr ""
+
+#: ../gui/cheatlist.py:507
+msgid "± 1 MiB"
+msgstr ""
+
+#: ../gui/cheatlist.py:752
 msgid "Script"
 msgstr "სკრიპტი"
 
-#: ../gui/cheatlist.py:800
+#: ../gui/cheatlist.py:1010
 #, python-format
 msgid "The value of \"%s\" is not accessible."
 msgstr "\"%s\"-ის მნიშვნელობა ხელმისაწვდომი არაა."
 
-#: ../gui/cheatlist.py:840
+#: ../gui/cheatlist.py:1079
 msgid "Change address"
 msgstr "მისამართის შეცვლა"
 
-#: ../gui/cheatlist.py:850
+#: ../gui/cheatlist.py:1089
 msgid "Offsets"
 msgstr "წანაცვლებები"
 
-#: ../gui/cheatlist.py:851
+#: ../gui/cheatlist.py:1090
 msgid "Result"
 msgstr "შედეგი"
 
-#: ../gui/cheatlist.py:902
+#: ../gui/cheatlist.py:1148
 msgid "New script"
 msgstr "ახალი სკრიპტი"
 
-#: ../gui/cheatlist.py:918
+#: ../gui/cheatlist.py:1164
 msgid "Disable the script before you change it."
 msgstr "შეცვლამდე გამორთეთ სკრიპტი."
 
-#: ../gui/cheatlist.py:933
-msgid "Lua code of the table"
-msgstr "ცხრილის Lua კოდი"
-
-#: ../gui/cheatlist.py:1116
+#: ../gui/cheatlist.py:1403
 #, python-format
 msgid "Internal error: %r"
 msgstr "შიდა შეცდომა: %r"
 
-#: ../gui/cheatlist.py:1190
+#: ../gui/cheatlist.py:1517
 msgid "Some scripts are still enabled. Do you want to disable them first?"
 msgstr "ზოგიერთი სკრიპტი ჯერ კიდევ ჩართულია. გნებავთ, ჯერ გამორთოთ ისინი?"
 
-#: ../gui/cheatlist.py:1193
+#: ../gui/cheatlist.py:1520
 msgid "_Leave enabled"
 msgstr "_ჩართულის დატოვება"
 
-#: ../gui/cheatlist.py:1194
+#: ../gui/cheatlist.py:1521
 msgid "_Disable"
 msgstr "_გამორთვა"
 
-#: ../gui/cheatlist.py:1240
+#: ../gui/cheatlist.py:1567
 msgid ""
 "The Lua code of this table is not run. The entries can still be used, except "
 "for scripts that need the code."
@@ -1247,87 +1265,88 @@ msgstr ""
 "ამ ცხრილის Lua კოდი არ შესრულდება. ჩანაწერების გამოყენება მაინც შეგიძლიათ, "
 "გარდა სკრიპტებისა, რომლებსაც ეს კოდი სჭირდებათ."
 
-#: ../gui/cheatlist.py:1245
+#: ../gui/cheatlist.py:1572
 msgid "This table has Lua code. Do you want to run it?"
 msgstr "ამ ცხრილს Lua კოდი აქვს. გნებავთ მისი შესრულება?"
 
-#: ../gui/cheatlist.py:1246
+#: ../gui/cheatlist.py:1573
 #, python-format
 msgid "It only uses functions that Game Conqueror allows: %s"
 msgstr "ის მხოლოდ იმ ფუნქციებს იყენებს, რომლებსაც Game Conqueror უშვებს: %s"
 
-#: ../gui/cheatlist.py:1375
+#: ../gui/cheatlist.py:1706
 #, fuzzy
 msgid "The cheat list has unsaved changes. Do you want to save them?"
 msgstr "მოტყუების სია ცარიელი არაა. გნებავთ მისი ჩანაცვლება?"
 
-#: ../gui/cheatlist.py:1377
+#: ../gui/cheatlist.py:1708
 #, fuzzy
 msgid "_Discard"
 msgstr "_გამორთვა"
 
-#: ../gui/cheatlist.py:1378 ../gui/scripteditor.py:113
+#: ../gui/cheatlist.py:1709 ../gui/scripteditor.py:368
 msgid "_Save"
 msgstr "_შენახვა"
 
-#: ../gui/cheatlist.py:1421
+#: ../gui/cheatlist.py:1752
 #, fuzzy, python-format
 msgid "The open cheat list is for %s. Do you want to start a new one?"
 msgstr "მოტყუების სია ცარიელი არაა. გნებავთ მისი ჩანაცვლება?"
 
-#: ../gui/cheatlist.py:1423
+#: ../gui/cheatlist.py:1754
 #, python-format
 msgid "If you keep it, what you add for %s is saved in the same file."
 msgstr ""
 
-#: ../gui/cheatlist.py:1425
+#: ../gui/cheatlist.py:1756
 msgid "_Keep list"
 msgstr ""
 
-#: ../gui/cheatlist.py:1426
+#: ../gui/cheatlist.py:1757
 #, fuzzy
 msgid "_New list"
 msgstr "ახალი სკრიპტი"
 
-#: ../gui/cheatlist.py:1443
+#: ../gui/cheatlist.py:1774
 msgid "Cheat lists and tables"
 msgstr "მოტყუების სიები და ცხრილები"
 
-#: ../gui/cheatlist.py:1444
+#: ../gui/cheatlist.py:1775
 msgid "All files"
 msgstr "ყველა ფაილი"
 
-#: ../gui/cheatlist.py:1522 ../gui/librarypanel.py:571
+#: ../gui/cheatlist.py:1861 ../gui/librarypanel.py:374
+#: ../gui/librarypanel.py:391 ../gui/librarypanel.py:682
 #, python-format
 msgid "Cannot open the file: %s"
 msgstr "ფაილის გახსნა შეუძლებელია: %s"
 
-#: ../gui/cheatlist.py:1586
+#: ../gui/cheatlist.py:1945
 msgid "This cheat list was saved by a newer version of Game Conqueror."
 msgstr ""
 
-#: ../gui/cheatlist.py:1597 ../gui/library.py:64 ../gui/library.py:66
+#: ../gui/cheatlist.py:1960 ../gui/library.py:69 ../gui/library.py:71
 msgid "This is not a cheat list."
 msgstr "ეს მოტყუების სია არაა."
 
-#: ../gui/cheatlist.py:1778 ../gui/librarypanel.py:707
+#: ../gui/cheatlist.py:2195 ../gui/librarypanel.py:872
 #, python-format
 msgid "Cannot save the file: %s"
 msgstr "ფაილის შენახვა შეუძლებელია: %s"
 
-#: ../gui/cheattable.py:127
+#: ../gui/cheattable.py:133
 msgid "This table has too many levels."
 msgstr "ამ ცხრილს მეტისმეტად ბევრი დონე აქვს."
 
-#: ../gui/cheattable.py:257 ../gui/library.py:59
+#: ../gui/cheattable.py:360 ../gui/library.py:64 ../gui/library.py:218
 msgid "This file is too large."
 msgstr "ეს ფაილი ძალიან დიდია."
 
-#: ../gui/cheattable.py:262 ../gui/cheattable.py:268
+#: ../gui/cheattable.py:365 ../gui/cheattable.py:371
 msgid "This is not a cheat table."
 msgstr "ეს მოტყუების ცხრილი არაა."
 
-#: ../gui/cheattable.py:266
+#: ../gui/cheattable.py:369
 #, python-format
 msgid "This file is damaged or is not a cheat table: %s"
 msgstr "ეს ფაილი დაზიანებულია ან მოტყუების ცხრილი არაა: %s"
@@ -1460,166 +1479,244 @@ msgstr "არასწორი შაბლონი: %s"
 msgid "There are too many timers"
 msgstr "მეტისმეტად ბევრი ტაიმერია"
 
-#: ../gui/library.py:103
+#: ../gui/library.py:108
 #, fuzzy
 msgid "Other"
 msgstr "სხვა სახელები"
 
-#: ../gui/library.py:222
+#. a text widget cannot show it
+#: ../gui/library.py:230
+#, fuzzy
+msgid "This file cannot be edited as text."
+msgstr "ამ რეგისტრს ინდექსად ვერ გამოიყენებთ"
+
+#: ../gui/library.py:308
 #, python-format
 msgid "Symbolic links in the library are not supported: %s"
 msgstr ""
 
-#: ../gui/library.py:306 ../gui/library.py:337
+#: ../gui/library.py:392 ../gui/library.py:423
 #, fuzzy
 msgid "This name is not possible."
 msgstr "\"%s\"-ის მნიშვნელობა ხელმისაწვდომი არაა."
 
-#: ../gui/library.py:310
+#: ../gui/library.py:396
 #, python-format
 msgid "There is already a file with the name \"%s\"."
 msgstr ""
 
-#: ../gui/librarypanel.py:151 ../gui/librarypanel.py:555
+#: ../gui/librarypanel.py:155 ../gui/librarypanel.py:666
 #, fuzzy
 msgid "Add file"
 msgstr "ყველა ფაილი"
 
-#: ../gui/librarypanel.py:151
+#: ../gui/librarypanel.py:155
 msgid "Add a file to this list without loading it (CTRL+O)"
 msgstr ""
 
-#: ../gui/librarypanel.py:152
+#: ../gui/librarypanel.py:156
+msgid "Fill metadata"
+msgstr ""
+
+#: ../gui/librarypanel.py:157
+msgid ""
+"Detect the version and the store of the selected process and save them in "
+"the selected file"
+msgstr ""
+
+#: ../gui/librarypanel.py:159
 msgid "Export"
 msgstr ""
 
-#: ../gui/librarypanel.py:153
-msgid "Save a copy of the selected file somewhere else"
+#: ../gui/librarypanel.py:160
+msgid ""
+"Save a copy of the selected file somewhere else. The extension *.json or "
+"*.ct of its name decides the format."
 msgstr ""
 
-#: ../gui/librarypanel.py:166
+#. from right to left
+#: ../gui/librarypanel.py:164
+msgid "Edit raw text"
+msgstr ""
+
+#: ../gui/librarypanel.py:165
+msgid "Edit the contents of the selected file as text"
+msgstr ""
+
+#: ../gui/librarypanel.py:167
+msgid "Edit Lua"
+msgstr ""
+
+#: ../gui/librarypanel.py:168
+#, fuzzy
+msgid "Edit the Lua code of the selected file"
+msgstr "ცხრილის Lua კოდი"
+
+#: ../gui/librarypanel.py:181
 #, fuzzy
 msgid "Filename"
 msgstr "ფაილი"
 
-#: ../gui/librarypanel.py:167
+#: ../gui/librarypanel.py:182 ../gui/librarypanel.py:791
 msgid "Version"
 msgstr ""
 
-#: ../gui/librarypanel.py:168
+#: ../gui/librarypanel.py:183 ../gui/librarypanel.py:791
 msgid "Store"
 msgstr ""
 
-#: ../gui/librarypanel.py:169
+#: ../gui/librarypanel.py:184
 msgid "Cheats"
 msgstr ""
 
-#: ../gui/librarypanel.py:170
+#: ../gui/librarypanel.py:185
 msgid "Note"
 msgstr ""
 
-#: ../gui/librarypanel.py:171
+#: ../gui/librarypanel.py:186
 msgid "Updated"
 msgstr ""
 
-#: ../gui/librarypanel.py:175 ../gui/librarypanel.py:257
+#: ../gui/librarypanel.py:190 ../gui/librarypanel.py:273
 msgid "Import"
 msgstr ""
 
-#: ../gui/librarypanel.py:234
+#: ../gui/librarypanel.py:250
 msgid "Not specified"
 msgstr ""
 
-#: ../gui/librarypanel.py:248
+#: ../gui/librarypanel.py:264
 msgid "Load"
 msgstr ""
 
-#: ../gui/librarypanel.py:249
+#: ../gui/librarypanel.py:265
 #, fuzzy
 msgid "Add to current list"
 msgstr "მოტყუების სიაში დამატება"
 
-#: ../gui/librarypanel.py:251
+#: ../gui/librarypanel.py:267
 #, fuzzy
 msgid "Rename"
 msgstr "ჩანართის გადარქმევა"
 
-#: ../gui/librarypanel.py:252
+#: ../gui/librarypanel.py:268
 msgid "Edit version"
 msgstr ""
 
-#: ../gui/librarypanel.py:253
+#: ../gui/librarypanel.py:269
 msgid "Set store"
 msgstr ""
 
-#: ../gui/librarypanel.py:254
+#: ../gui/librarypanel.py:270
 msgid "Edit note"
 msgstr ""
 
-#: ../gui/librarypanel.py:255 ../gui/librarypanel.py:611
+#: ../gui/librarypanel.py:271 ../gui/librarypanel.py:724
 #, fuzzy
 msgid "Set executable"
 msgstr "წაკითხვადი არაა"
 
-#: ../gui/librarypanel.py:258
+#: ../gui/librarypanel.py:274
 msgid "Duplicate"
 msgstr ""
 
-#: ../gui/librarypanel.py:259
+#: ../gui/librarypanel.py:275
 msgid "Copy file path"
 msgstr ""
 
-#: ../gui/librarypanel.py:261
+#: ../gui/librarypanel.py:277
 #, fuzzy
 msgid "Remove from this list"
 msgstr "ამ დამთხვევის წაშლა"
 
-#: ../gui/librarypanel.py:262
+#: ../gui/librarypanel.py:278
 msgid "Delete..."
 msgstr ""
 
-#: ../gui/librarypanel.py:354
+#: ../gui/librarypanel.py:399
+#, fuzzy
+msgid "The file was changed by something else. Do you want to replace it?"
+msgstr "მოტყუების სია ცარიელი არაა. გნებავთ მისი ჩანაცვლება?"
+
+#: ../gui/librarypanel.py:402
+#, fuzzy
+msgid "The cheat list has unsaved changes. Do you want to discard them?"
+msgstr "მოტყუების სია ცარიელი არაა. გნებავთ მისი ჩანაცვლება?"
+
+#: ../gui/librarypanel.py:403
+msgid ""
+"This file is open in the cheat list, which is loaded again after saving the "
+"text."
+msgstr ""
+
+#: ../gui/librarypanel.py:414
+#, python-format
+msgid "The text was saved, but the file cannot be loaded: %s"
+msgstr ""
+
+#: ../gui/librarypanel.py:466
 msgid "Not saved in your library"
 msgstr ""
 
-#: ../gui/librarypanel.py:355 ../gui/librarypanel.py:616
+#: ../gui/librarypanel.py:467 ../gui/librarypanel.py:729
 #, fuzzy
 msgid "No executable"
 msgstr "წაკითხვადი არაა"
 
-#: ../gui/librarypanel.py:546
+#: ../gui/librarypanel.py:657
 #, fuzzy, python-format
 msgid "Cannot change the file: %s"
 msgstr "ფაილის შენახვა შეუძლებელია: %s"
 
-#: ../gui/librarypanel.py:617
+#: ../gui/librarypanel.py:730
 msgid "Use currently attached process"
 msgstr ""
 
-#: ../gui/librarypanel.py:628
+#: ../gui/librarypanel.py:741
 #, fuzzy
 msgid "Executable:"
 msgstr "წაკითხვადი არაა"
 
-#: ../gui/librarypanel.py:676
+#: ../gui/librarypanel.py:777
+#, python-format
+msgid ""
+"This file is for %s, but the selected process is %s. Do you want to use the "
+"version and the store of the process?"
+msgstr ""
+
+#: ../gui/librarypanel.py:783
+msgid ""
+"The version and the store of this game could not be detected. You can enter "
+"them in the list."
+msgstr ""
+
+#: ../gui/librarypanel.py:788
+msgid "The file already has the detected version and store."
+msgstr ""
+
+#: ../gui/librarypanel.py:794
+msgid "Do you want to replace what is already in the file?"
+msgstr ""
+
+#: ../gui/librarypanel.py:836
 #, python-format
 msgid "Do you want to delete \"%s\"?"
 msgstr ""
 
-#: ../gui/librarypanel.py:677
+#: ../gui/librarypanel.py:837
 #, fuzzy
 msgid "This cannot be undone."
 msgstr "ამის შეცვლა შეუძლებელია"
 
-#: ../gui/librarypanel.py:679
+#: ../gui/librarypanel.py:839
 msgid "_Delete"
 msgstr ""
 
-#: ../gui/librarypanel.py:700
+#: ../gui/librarypanel.py:860
 msgid "Export..."
 msgstr ""
 
-#: ../gui/librarypanel.py:960
+#: ../gui/librarypanel.py:1154
 #, fuzzy
 msgid "Open in the cheat list"
 msgstr "მოტყუების სიაში დამატება"
@@ -1643,65 +1740,73 @@ msgstr "%s მთელი რიცხვი არაა"
 msgid "Cannot locate item: %s"
 msgstr "ელემენტის აღმოჩენა შეუძლებელია: %s"
 
-#: ../gui/pointerfinder.py:32
+#: ../gui/pointerfinder.py:35
 msgid "The memory of the game cannot be read. Maybe the game has exited."
 msgstr "თამაშის მეხსიერების წაკითხვა შეუძლებელია. შესაძლოა, თამაში დასრულდა."
 
-#: ../gui/pointerfinder.py:33
+#: ../gui/pointerfinder.py:36
 msgid "There is not enough memory for this search."
 msgstr "ამ ძებნისთვის მეხსიერება საკმარისი არ არის."
 
-#: ../gui/pointerwindow.py:71
+#: ../gui/pointerwindow.py:79
 #, python-format
 msgid "Find permanent address: %s"
 msgstr "მუდმივი მისამართის პოვნა: %s"
 
-#: ../gui/pointerwindow.py:77
+#: ../gui/pointerwindow.py:85
 msgid "1. Search"
 msgstr "1. ძებნა"
 
-#: ../gui/pointerwindow.py:77
+#: ../gui/pointerwindow.py:85
 msgid "2. Restart the game"
 msgstr "2. თამაშის თავიდან გაშვება"
 
-#: ../gui/pointerwindow.py:77
+#: ../gui/pointerwindow.py:85
 msgid "3. Confirm the value"
 msgstr "3. მნიშვნელობის დადასტურება"
 
-#: ../gui/pointerwindow.py:93
+#: ../gui/pointerwindow.py:101
 msgid "Check"
 msgstr "შემოწმება"
 
-#: ../gui/pointerwindow.py:100
-msgid "Details"
-msgstr "დეტალები"
-
-#: ../gui/pointerwindow.py:110
+#: ../gui/pointerwindow.py:117
 msgid "Search more thoroughly"
 msgstr "უფრო საფუძვლიანი ძებნა"
 
-#: ../gui/pointerwindow.py:111
+#: ../gui/pointerwindow.py:118
 msgid "Start over"
 msgstr "თავიდან დაწყება"
 
-#: ../gui/pointerwindow.py:112
-msgid "Skip the check"
-msgstr "შემოწმების გამოტოვება"
+#: ../gui/pointerwindow.py:119
+msgid "Use the best one now"
+msgstr ""
 
-#: ../gui/pointerwindow.py:113
+#: ../gui/pointerwindow.py:120
 msgid "Cancel"
 msgstr "გაუქმება"
 
-#: ../gui/pointerwindow.py:114
+#: ../gui/pointerwindow.py:121
 msgid "Close"
 msgstr "დახურვა"
 
-#: ../gui/pointerwindow.py:164
+#: ../gui/pointerwindow.py:173
 #, python-format
-msgid "Pointers that lead to the value: %d"
-msgstr "მნიშვნელობამდე მიმავალი მაჩვენებლები: %d"
+msgid "Restarts: %s"
+msgstr ""
 
-#: ../gui/pointerwindow.py:268
+#: ../gui/pointerwindow.py:174
+#, fuzzy, python-format
+msgid "Possible addresses: %s"
+msgstr "არასწორი მისამართი: %s"
+
+#: ../gui/pointerwindow.py:208
+#, python-format
+msgid ""
+"\"%s\" now uses the most likely address, but that may stop working after a "
+"restart."
+msgstr ""
+
+#: ../gui/pointerwindow.py:277
 #, python-format
 msgid ""
 "Searching for an address of \"%s\" that stays valid after a restart. The "
@@ -1710,11 +1815,11 @@ msgstr ""
 "მიმდინარეობს \"%s\"-ის ისეთი მისამართის ძებნა, რომელიც თავიდან გაშვების "
 "შემდეგაც იმუშავებს. თამაშის დახურვა საჭირო არ არის."
 
-#: ../gui/pointerwindow.py:299 ../gui/pointerwindow.py:303
+#: ../gui/pointerwindow.py:308 ../gui/pointerwindow.py:312
 msgid "No permanent address was found."
 msgstr "მუდმივი მისამართი ვერ მოიძებნა."
 
-#: ../gui/pointerwindow.py:300
+#: ../gui/pointerwindow.py:309
 msgid ""
 "The game may have moved the value during the search. Check that the value in "
 "the cheat list is still right, then try again. If your scan found several "
@@ -1724,22 +1829,39 @@ msgstr ""
 "არა მნიშვნელობა მოტყუების სიაში, და სცადეთ თავიდან. თუ სკანირებამ რამდენიმე "
 "მისამართი იპოვა, სხვებიც სცადეთ."
 
-#: ../gui/pointerwindow.py:304
+#: ../gui/pointerwindow.py:313
 msgid "A thorough search can find more, but it takes longer."
 msgstr "საფუძვლიან ძებნას მეტის პოვნა შეუძლია, მაგრამ მეტი დრო სჭირდება."
 
-#: ../gui/pointerwindow.py:308
+#: ../gui/pointerwindow.py:317
 msgid "The game has exited, so the search was stopped."
 msgstr "თამაში დასრულდა, ამიტომ ძებნა შეწყდა."
 
-#: ../gui/pointerwindow.py:309
+#: ../gui/pointerwindow.py:318
 msgid ""
 "Start the game again, find the value with a new scan and repeat the search."
 msgstr ""
 "თავიდან გაუშვით თამაში, იპოვეთ მნიშვნელობა ახალი სკანირებით და გაიმეორეთ "
 "ძებნა."
 
-#: ../gui/pointerwindow.py:322
+#: ../gui/pointerwindow.py:333
+msgid "Do not forget to save the cheat list."
+msgstr "არ დაგავიწყდეთ მოტყუების სიის შენახვა."
+
+#: ../gui/pointerwindow.py:335
+msgid ""
+"The other possible addresses are kept with the entry. If this one stops "
+"working, use \"Find permanent address...\" on the entry again to choose from "
+"them."
+msgstr ""
+
+#: ../gui/pointerwindow.py:342
+msgid ""
+"\"Use the best one now\" ends this early, but that address may stop working "
+"after a restart."
+msgstr ""
+
+#: ../gui/pointerwindow.py:344
 msgid ""
 "Close the game, start it again and load your save. This window continues by "
 "itself."
@@ -1747,7 +1869,7 @@ msgstr ""
 "დახურეთ თამაში, თავიდან გაუშვით და ჩატვირთეთ შენახული თამაში. ეს ფანჯარა "
 "თავისით გააგრძელებს."
 
-#: ../gui/pointerwindow.py:323
+#: ../gui/pointerwindow.py:345
 msgid ""
 "This is needed to find out which of the addresses are really permanent. The "
 "scan results will be cleared."
@@ -1755,16 +1877,32 @@ msgstr ""
 "ეს საჭიროა იმის გასარკვევად, რომელი მისამართებია ნამდვილად მუდმივი. "
 "სკანირების შედეგები გასუფთავდება."
 
-#: ../gui/pointerwindow.py:330
+#: ../gui/pointerwindow.py:348
+#, fuzzy, python-format
+msgid ""
+"Possible addresses that are left: %d. Restart the game again to narrow them "
+"down. This window continues by itself."
+msgstr ""
+"დახურეთ თამაში, თავიდან გაუშვით და ჩატვირთეთ შენახული თამაში. ეს ფანჯარა "
+"თავისით გააგრძელებს."
+
+#: ../gui/pointerwindow.py:350
+msgid ""
+"Change something this time if you can. For example, load another save or do "
+"not open the inventory. This removes addresses that only work in some "
+"situations."
+msgstr ""
+
+#: ../gui/pointerwindow.py:359
 #, python-format
 msgid "What is the value of \"%s\" in the game now?"
 msgstr "რა მნიშვნელობა აქვს ახლა თამაშში \"%s\"-ს?"
 
-#: ../gui/pointerwindow.py:331
+#: ../gui/pointerwindow.py:360
 msgid "Load your save first if you have not done that yet."
 msgstr "ჯერ ჩატვირთეთ შენახული თამაში, თუ ეს უკვე არ გაგიკეთებიათ."
 
-#: ../gui/pointerwindow.py:351
+#: ../gui/pointerwindow.py:380
 msgid ""
 "None of the addresses has this value. Is your save loaded, and is the value "
 "right? Then try again. If this does not help, start over with a new scan for "
@@ -1774,7 +1912,7 @@ msgstr ""
 "სწორია მნიშვნელობა? მაშინ სცადეთ თავიდან. თუ ეს არ დაგეხმარათ, დაიწყეთ "
 "თავიდან მნიშვნელობის ახალი სკანირებით."
 
-#: ../gui/pointerwindow.py:355
+#: ../gui/pointerwindow.py:384
 msgid ""
 "None of the addresses has this value. Is your save loaded, and is the value "
 "right? Then try again. If this does not help, search more thoroughly. This "
@@ -1784,7 +1922,7 @@ msgstr ""
 "სწორია მნიშვნელობა? მაშინ სცადეთ თავიდან. თუ ეს არ დაგეხმარათ, სცადეთ უფრო "
 "საფუძვლიანი ძებნა. ამისთვის საჭიროა მნიშვნელობის ახალი სკანირება."
 
-#: ../gui/pointerwindow.py:364
+#: ../gui/pointerwindow.py:393
 msgid ""
 "Several addresses have this value. Change the value in the game, then enter "
 "the new one."
@@ -1792,58 +1930,76 @@ msgstr ""
 "ეს მნიშვნელობა რამდენიმე მისამართს აქვს. შეცვალეთ მნიშვნელობა თამაშში და "
 "შემდეგ შეიყვანეთ ახალი."
 
-#: ../gui/pointerwindow.py:369
+#: ../gui/pointerwindow.py:403
 #, python-format
-msgid "Done. \"%s\" will be found again after a restart."
-msgstr "მზადაა. \"%s\" თავიდან გაშვების შემდეგაც მოიძებნება."
+msgid ""
+"Done. \"%s\" has an address that still worked after every restart. Number of "
+"restarts: %d"
+msgstr ""
 
-#: ../gui/pointerwindow.py:370
-msgid "Do not forget to save the cheat list."
-msgstr "არ დაგავიწყდეთ მოტყუების სიის შენახვა."
-
-#: ../gui/scripteditor.py:27
+#: ../gui/scripteditor.py:40
 msgid "Sections"
 msgstr "სექციები"
 
-#: ../gui/scripteditor.py:33
+#: ../gui/scripteditor.py:46
 msgid "Code injection"
 msgstr "კოდის ჩასმა"
 
-#: ../gui/scripteditor.py:111
-msgid "Insert template"
-msgstr "შაბლონის ჩასმა"
+#: ../gui/scripteditor.py:228
+msgid "Undo:"
+msgstr ""
 
-#: ../gui/scripteditor.py:113
-msgid "Check syntax"
-msgstr "სინტაქსის შემოწმება"
+#: ../gui/scripteditor.py:228
+msgid "Redo:"
+msgstr ""
 
-#: ../gui/scripteditor.py:179
+#: ../gui/scripteditor.py:289
 msgid "No errors found."
 msgstr "შეცდომები ვერ ვიპოვე."
 
-#: ../gui/scripteditor.py:186
+#: ../gui/scripteditor.py:297
 msgid "The text has an error. Do you want to save it anyway?"
 msgstr "ტექსტში შეცდომაა. მაინც გნებავთ მისი შენახვა?"
 
-#: ../gui/scripteditor.py:213
+#: ../gui/scripteditor.py:328
 msgid "Close without saving the changes?"
 msgstr "დავხურო ცვლილებების შენახვის გარეშე?"
 
-#: ../gui/target.py:105 ../gui/target.py:213
+#: ../gui/scripteditor.py:364
+msgid "Insert template"
+msgstr "შაბლონის ჩასმა"
+
+#: ../gui/scripteditor.py:365 ../gui/scripteditor.py:426
+msgid "Check syntax"
+msgstr "სინტაქსის შემოწმება"
+
+#: ../gui/scripteditor.py:432
+msgid "Back to the cheat library (Escape)"
+msgstr ""
+
+#: ../gui/scripteditor.py:435
+msgid "Save changes"
+msgstr ""
+
+#: ../gui/scripteditor.py:437
+msgid "Reset changes"
+msgstr ""
+
+#: ../gui/target.py:105 ../gui/target.py:256
 #, python-format
 msgid "Bad address: %s"
 msgstr "არასწორი მისამართი: %s"
 
-#: ../gui/target.py:266
+#: ../gui/target.py:309
 #, python-format
 msgid "Bad array of bytes: %s"
 msgstr "ბაიტების არასწორი მასივი: %s"
 
-#: ../gui/target.py:297
+#: ../gui/target.py:340
 msgid "Code can only be changed in x86 programs on 64-bit Linux."
 msgstr "კოდის შეცვლა მხოლოდ x86 პროგრამებში შეიძლება 64-ბიტიან Linux-ზე."
 
-#: ../gui/target.py:298
+#: ../gui/target.py:341
 msgid ""
 "Cannot attach to the process. Maybe it has exited, or another program is "
 "debugging it."
@@ -1851,33 +2007,38 @@ msgstr ""
 "პროცესთან მიერთება შეუძლებელია. შეიძლება, ის დასრულდა, ან მას სხვა პროგრამა "
 "ამოწმებს."
 
-#: ../gui/target.py:299
+#: ../gui/target.py:342
 msgid "No thread of the process can allocate memory now. Please try again."
 msgstr ""
 "პროცესის ვერცერთი ნაკადი ახლა მეხსიერებას ვერ გამოყოფს. თავიდან სცადეთ."
 
-#: ../gui/target.py:300
+#: ../gui/target.py:343
 msgid "There is no free memory close enough to the code of the program."
 msgstr "პროგრამის კოდთან საკმარისად ახლოს თავისუფალი მეხსიერება არ არის."
 
-#: ../gui/target.py:301
+#: ../gui/target.py:344
 msgid "The process cannot allocate memory."
 msgstr "პროცესი მეხსიერებას ვერ გამოყოფს."
 
-#: ../gui/target.py:302
+#: ../gui/target.py:345
 msgid "The program is always executing the code to change. Please try again."
 msgstr "პროგრამა შესაცვლელ კოდს მუდმივად ასრულებს. თავიდან სცადეთ."
 
-#: ../gui/target.py:303
+#: ../gui/target.py:346
 msgid "The memory to change is not accessible."
 msgstr "შესაცვლელი მეხსიერება ხელმისაწვდომი არაა."
 
-#: ../gui/target.py:342
+#: ../gui/target.py:385
 #, python-format
 msgid "Cannot read the pointer at %X."
 msgstr "მაჩვენებლის წაკითხვა მისამართზე %X შეუძლებელია."
 
-#: ../gui/target.py:486
+#: ../gui/target.py:419
+#, python-format
+msgid "The pointer at %X is empty."
+msgstr ""
+
+#: ../gui/target.py:538
 #, python-format
 msgid "The program has not loaded %s."
 msgstr "პროგრამას %s არ ჩაუტვირთავს."
@@ -1981,6 +2142,20 @@ msgstr "მეხსიერების დათვალიერება/�
 #: ../gui/org.scanmem.gameconqueror.metainfo.xml.in.h:7
 msgid "... many to be done"
 msgstr "... გასაკეთებელი კიდევ ბევრია"
+
+#~ msgid "Details"
+#~ msgstr "დეტალები"
+
+#, python-format
+#~ msgid "Pointers that lead to the value: %d"
+#~ msgstr "მნიშვნელობამდე მიმავალი მაჩვენებლები: %d"
+
+#~ msgid "Skip the check"
+#~ msgstr "შემოწმების გამოტოვება"
+
+#, python-format
+#~ msgid "Done. \"%s\" will be found again after a restart."
+#~ msgstr "მზადაა. \"%s\" თავიდან გაშვების შემდეგაც მოიძებნება."
 
 #~ msgid "Open..."
 #~ msgstr "გახსნა.."

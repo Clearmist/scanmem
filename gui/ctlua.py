@@ -1750,7 +1750,7 @@ def _make_api(runtime):
 
     def to_address(value):
         if isinstance(value, str):
-            return host.get_target().evaluate(value)
+            return host.get_target().evaluate(value, allow_null=True) # scripts compare the result with 0
         return runtime._to_int(0, value) % (1 << 64)
     def read(size, unpack):
         def function(address, is_signed=None):

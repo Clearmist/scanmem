@@ -243,7 +243,7 @@ def _log_cheatlist():
             last['rows'] = key
             log.debug('cheat list, %d rows:\n%s', len(rows), '\n'.join(rows))
     _after(cheat_list, '_report_changes', changed)
-    _after(cheat_list, 'set_expression', lambda _result, _list, entry, address, offsets: log.debug(
+    _after(cheat_list, 'set_expression', lambda _result, _list, entry, address, offsets, *_args: log.debug(
         'address of %r: %s, now at %s = %s', entry.description, cheatlist.format_pointer(address, offsets),
         '%X' % (entry.current_address,) if entry.current_address is not None else None, entry.value))
     def selected(_result, cheats, pid):
@@ -252,5 +252,6 @@ def _log_cheatlist():
             target.modules.main.path, target.modules.main.start, 8 * target.pointer_size))
     _after(cheat_list, 'set_process', selected)
     _after(cheat_list, 'load', lambda _result, _list, path: log.debug('load %s', path))
+    _after(cheat_list, 'reload', lambda _result, cheats: log.debug('load %s again', cheats.path))
     _after(cheat_list, 'save', lambda result, cheats: log.debug('save %s -> %s', cheats.path, result))
     _after(cheat_list, 'show_errors', lambda _result, _list, errors: log.debug('errors: %s', errors))

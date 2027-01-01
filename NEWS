@@ -91,6 +91,14 @@ GUI
 * Scripts can be written and edited in a new window that checks their syntax
 * The Lua code of cheat tables runs in a small interpreter that can only use the
   cheat list and the memory of the game, after asking the user
+* The Lua code of a cheat table is edited in the panel of the cheat library
+* The Lua code and the raw text of files in the cheat library can be edited there
+  without loading them
+* Press Escape to deselect all rows of the cheat list or the cheat library. A click on
+  the empty space of the library does the same
+* CTRL+Z in the cheat list brings back deleted rows
+* CTRL+C in the column "Address" of the cheat list copies the address
+* The editors for scripts and Lua code have undo (CTRL+Z) and redo (CTRL+SHIFT+Z or CTRL+Y)
 * Entries of the cheat list whose address cannot be read recover when it is valid
   again, e.g. after a level was loaded
 * Saved cheat lists (*.json) have a version, labels for all values, and information
@@ -100,18 +108,26 @@ GUI
   Pointers can be saved in *.json files too
 * Addresses that are added from the memory editor are pointers as well if it was
   opened for a pointer in the cheat list
+* Scripts, groups, symbols and Lua code can be saved in *.json files too. The
+  extension of a file always fits its contents, also after a cheat table was added
+  to the list. "Export" converts between *.json and *.ct
 * Cheat library: a panel with all saved cheat lists, grouped by game. Lists are saved
   there without a dialog, and files from other places can be imported and exported.
   Files have a version, a store such as Steam or GOG, a note, and the dates when they
   were created and updated
 * The version and the store of a game are detected when its process is selected, and
   filled in when the cheat list is saved. This works for Unity, Unreal Engine, Godot,
-  Source and other engines, and for games from Steam and other stores
+  Source and other engines, and for games from Steam and other stores. "Fill metadata"
+  in the cheat library writes them to the selected file
 * Pointers and addresses such as game.exe+1A2B can be entered when an entry is added
   manually. The dialog shows the address that they lead to
 * "Find permanent address..." in the context menu of the cheat list finds pointers
   that lead to a value, so it is still found after a restart of the game. An
-  assistant checks them after the restart and needs no knowledge about pointers
+  assistant checks them after each restart until no more can be ruled out, and needs
+  no knowledge about pointers. The other pointers that are left are saved with the
+  entry, so they can be tried without a new scan if the first one stops working
+* "Scan near this address" in the context menu of the cheat list opens a new scan tab
+  that only searches close to the selected entries, e.g. for other items of an inventory
 * Files in the cheat library can be moved to another game by dragging them or with
   "Set executable" in the context menu
 * Files that are added with "Add file" or dropped on the window are listed in the

@@ -130,6 +130,56 @@ def is_plain_offset(text):
     return re.fullmatch(r'[+-]?\s*(0x)?[0-9a-f]+', text.strip(), re.IGNORECASE) is not None
 
 
+def upper_numbers(text):
+    """
+    Returns an expression with its hexadecimal numbers in upper case. Names keep their case.
+
+    The expression may be incomplete.
+    """
+    result = ''
+    pos = 0
+    while pos < len(text):
+        match = REGEX_TERM.match(text, pos)
+        if not match or match.end() == pos:
+            break
+        term = match.group()
+        number = REGEX_HEX.match(match.group('word') or '')
+        if number:
+            start, end = (match.start('word') - pos + i for i in number.span(1))
+            term = term[:start] + term[start:end].upper() + term[end:]
+        result += term
+        pos = match.end()
+    return result + text[pos:]
+
+
+def has_bad_module_offset(text):
+    """
+    Is there something else than a hexadecimal number after the '+' in e.g. 'game.dll+1A2B'?
+
+    The number may be incomplete.
+    """
+    pos = 0
+    previous = [None, None] # kinds of the last two terms, or '+'
+    while pos < len(text):
+        match = REGEX_TERM.match(text, pos)
+        if not match or match.end() == pos:
+            return previous == ['file', '+']
+        kind = match.lastgroup
+        term = match.group(kind)
+        if previous == ['file', '+'] and kind != 'operator' and not re.fullmatch(r'(0x)?[0-9a-f]*', term, re.I):
+            return True
+        previous = [previous[1], '+' if term == '+' else kind]
+        pos = match.end()
+    return False
+
+
+def has_bad_offset_character(text):
+    """
+    Is there a character that cannot be part of numbers and symbols, which are separated by commas?
+    """
+    return re.search(r'[^\w.@?!$~&#"+\-*()\[\],\s]', text) is not None
+
+
 def is_pointer(address, offsets):
     """
     Does this expression read a pointer, or is it only a number or a place in a file?
@@ -369,12 +419,21 @@ class Target():
                         return address
         raise TargetError(_('Unknown name: %s') % (name,))
 
+    # Games set pointers to 0 while they have no object. Adding an offset to that gives no useful address.
+    def _read_valid_pointer(self, address):
+        pointer = self.read_pointer(address)
+        if pointer == 0:
+            raise TargetError(_('The pointer at %X is empty.') % (address,))
+        return pointer
+
     # offsets: the innermost pointer is the last one, as in the files of Cheat Engine
-    def evaluate(self, text, offsets=()):
-        parser = ExpressionParser(self.get_name, self.read_pointer)
+    # allow_null: a pointer that is 0 is used like any other number instead of raising TargetError
+    def evaluate(self, text, offsets=(), allow_null=False):
+        read_pointer = self.read_pointer if allow_null else self._read_valid_pointer
+        parser = ExpressionParser(self.get_name, read_pointer)
         address = parser.evaluate(text)
         for offset in reversed(offsets):
-            address = self.read_pointer(address) + parser.evaluate(offset)
+            address = read_pointer(address) + parser.evaluate(offset)
         return address % (1 << 8 * self.pointer_size)
 
     def get_module_address(self, address):

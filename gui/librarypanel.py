@@ -27,7 +27,8 @@ from gi.repository import Pango
 
 import misc
 from cheattable import TableError
-from library import FileInfo, OTHER_STORE, STORES, get_store_name
+from library import FileInfo, OTHER_STORE, STORES, TextFile, get_store_name, is_table_file, read_lua
+from scripteditor import PanelEditor
 
 MIN_WIDTH = 300      # in pixels
 STORE_WIDTH = 125    # in pixels, enough for the drop-down list
@@ -130,6 +131,7 @@ class LibraryPanel():
         self._drag_position = None # (x, y) of the pointer in the visible part of the list
         self._drop_name = None   # of the group that the file would be moved to
         self._drag_scroll_id = None
+        self.editor = None       # for the contents of a file, covers the library while it is open
         self._renderers = {}     # editable column of the model -> (column, renderer)
         self._init_widgets()
         self._init_popup()
@@ -139,19 +141,32 @@ class LibraryPanel():
     # Widgets
 
     def _init_widgets(self):
-        self.widget = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.widget = Gtk.Stack() # another widget can cover the library
+        self._box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.widget.add(self._box)
         self.widget.set_size_request(MIN_WIDTH, -1)
         bar = Gtk.Box(spacing=5, border_width=5)
-        def add_button(text, icon, tooltip, function):
+        def add_button(text, icon, tooltip, function, pack=bar.pack_start):
             button = Gtk.Button(label=text, always_show_image=True, tooltip_text=tooltip,
                                 image=Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON))
             button.connect('clicked', lambda _button: function())
-            bar.pack_start(button, False, False, 0)
+            pack(button, False, False, 0)
             return button
         add_button(_('Add file'), 'list-add', _('Add a file to this list without loading it (CTRL+O)'), self.choose_file)
+        self.metadata_button = add_button(_('Fill metadata'), 'document-properties',
+                                          _('Detect the version and the store of the selected process and save them '
+                                            'in the selected file'), self._fill_metadata)
         self.export_button = add_button(_('Export'), 'document-save-as',
-                                        _('Save a copy of the selected file somewhere else'), self._export)
-        self.widget.pack_start(bar, False, False, 0)
+                                        _('Save a copy of the selected file somewhere else. The extension '
+                                          '*.json or *.ct of its name decides the format.'), self._export,
+                                        bar.pack_end)
+        # from right to left
+        self.text_button = add_button(_('Edit raw text'), 'document-edit-symbolic',
+                                      _('Edit the contents of the selected file as text'), self._edit_text,
+                                      bar.pack_end)
+        self.lua_button = add_button(_('Edit Lua'), 'text-x-script',
+                                     _('Edit the Lua code of the selected file'), self._edit_lua, bar.pack_end)
+        self._box.pack_start(bar, False, False, 0)
 
         # contents:                key,    name, version, store, cheats, note, updated, FileInfo
         self.model = Gtk.TreeStore(object, str,  str,     str,   str,    str,  str,     object)
@@ -223,7 +238,8 @@ class LibraryPanel():
         self.treeview.connect('drag-end', self._drag_end_cb)
         scrolled = Gtk.ScrolledWindow()
         scrolled.add(self.treeview)
-        self.widget.pack_start(scrolled, True, True, 0)
+        self._box.pack_start(scrolled, True, True, 0)
+        self._box.connect('key-press-event', self._box_key_press_cb) # also for the buttons
         self.widget.show_all()
         self.widget.hide()
         self._selection_changed_cb()
@@ -321,7 +337,7 @@ class LibraryPanel():
             return (0, '')
         return (1, key[0].lower(), key[0])
 
-    # Contents
+    # What the panel shows
 
     def show(self):
         """
@@ -330,6 +346,102 @@ class LibraryPanel():
         self.reload()
         self.widget.show()
         self._scroll_to_process()
+
+    def cover(self, widget):
+        """
+        Shows a widget in place of the library until uncover() is called
+        """
+        self.widget.add(widget)
+        self.widget.set_visible_child(widget)
+
+    def uncover(self, widget):
+        """
+        Removes the widget and shows the library again
+        """
+        self.widget.set_visible_child(self._box)
+        widget.destroy()
+
+    # Editing the contents of a file
+
+    def _edit_lua(self):
+        path = self._get_selected().path
+        if path == self.cheatlist.path:
+            self.cheatlist.edit_lua()
+            return
+        try:
+            lua = read_lua(path)
+        except (OSError, TableError) as e:
+            self.cheatlist.show_error(_('Cannot open the file: %s') % (e,))
+            return
+        def save(text):
+            try:
+                self.library.set_lua(path, text)
+            except (OSError, TableError) as e:
+                self._show_error(e)
+                return False
+            self.reload()
+            return True
+        self._open_editor(path, lua, self.cheatlist.check_lua, save)
+
+    def _edit_text(self):
+        path = self._get_selected().path
+        try:
+            file = TextFile(self.library, path)
+        except (OSError, TableError) as e:
+            self.cheatlist.show_error(_('Cannot open the file: %s') % (e,))
+            return
+        self._open_editor(path, file.text, None, lambda text: self._save_text(file, text))
+
+    def _save_text(self, file, text):
+        is_loaded = file.path == self.cheatlist.path
+        try:
+            if file.was_changed() and not self.editor.ask(
+                    _('The file was changed by something else. Do you want to replace it?')):
+                return False
+            if is_loaded and self.cheatlist.has_changes() and not self.editor.ask(
+                    _('The cheat list has unsaved changes. Do you want to discard them?'),
+                    _('This file is open in the cheat list, which is loaded again after saving the text.')):
+                return False
+            file.write(text)
+        except OSError as e:
+            self._show_error(e)
+            return False
+        if is_loaded:
+            self.cheatlist.reload() # shows an error if that is not possible
+        else:
+            info = self._get_info(file.path)
+            if info is not None and info.error:
+                self.cheatlist.show_error(_('The text was saved, but the file cannot be loaded: %s') % (info.error,))
+        self.reload()
+        return True
+
+    def _open_editor(self, path, text, check, save):
+        self.editor = PanelEditor(text, check, save, Gtk.Dialog.run, self.close_editor, os.path.basename(path))
+        self.cover(self.editor.widget)
+        self.editor.view.grab_focus()
+
+    def confirm_close_editor(self):
+        """
+        Returns True if closing the editor would lose nothing that the user needs
+        """
+        if self.editor is None or not self.editor.has_changes():
+            return True
+        self.gc.show_library() # to show what the question is about
+        return self.editor.confirm_close()
+
+    def close_editor(self):
+        """
+        Shows the library again. Returns False if the user wants to keep the changes.
+        """
+        if not self.confirm_close_editor():
+            return False
+        if self.editor is not None:
+            self.uncover(self.editor.widget)
+            self.editor = None
+            self.treeview.grab_focus()
+        return True
+
+    # Contents
 
     def _is_outside(self, info):
         return not self.library.contains(info.path)
@@ -414,6 +526,7 @@ class LibraryPanel():
         return key and key[0] is not OUTSIDE and key[0].lower() == self._process_group
 
     def _process_changed_cb(self):
+        self._update_metadata_button()
         process = self.cheatlist.describe_process()
         group = self.library.get_group_name(process['name']).lower() if process else None
         if group != self._process_group:
@@ -525,13 +638,17 @@ class LibraryPanel():
                     text = self._stores[text]
                 if text.strip() == getattr(info, name):
                     return
-                self.library.set_info(path, **{name: text})
-                if is_loaded:
-                    self.cheatlist.file_edited(FileInfo(path))
+                self._set_info(path, {name: text})
         except (OSError, TableError) as e:
             self._show_error(e)
         self.reload()
         self._select(path)
+
+    # Raise OSError or TableError
+    def _set_info(self, path, changes):
+        self.library.set_info(path, **changes)
+        if path == self.cheatlist.path:
+            self.cheatlist.file_edited(FileInfo(path))
 
     def _moved(self, path, new_path):
         self._outside = [new_path if i == path else i for i in self._outside]
@@ -570,6 +687,8 @@ class LibraryPanel():
         if added:
             was_visible = self.widget.get_visible()
             self.gc.show_library()
+            self.cheatlist.close_lua_editor() # it would hide the files
+            self.close_editor()
             self.reload()
             self._select(added[-1], True)
             if not was_visible: # after show() has scrolled to the process
@@ -647,6 +766,53 @@ class LibraryPanel():
         if new_path != path:
             self._blink(new_path)
 
+    def _fill_metadata(self):
+        path = self._get_selected().path
+        process = self.cheatlist.describe_process()
+        info = self._get_info(path) # it may have changed after the list was read
+        if process is None or info is None or info.error:
+            self.reload()
+            return
+        if info.executable and info.executable.lower() != process['name'].lower() and not self._ask(
+                _('This file is for %s, but the selected process is %s. Do you want to use the version and the store '
+                  'of the process?') % (info.executable, process['name'])):
+            return
+        detected = self.gc.detect_game_info()
+        found = {name: text for name, text in detected._asdict().items() if text}
+        if not found:
+            self.cheatlist.show_message(_('The version and the store of this game could not be detected. You can '
+                                          'enter them in the list.'))
+            return
+        changes = {name: text for name, text in found.items() if text != getattr(info, name)}
+        if not changes:
+            self.cheatlist.show_message(_('The file already has the detected version and store.'))
+            return
+        replaced = []
+        for name, title, get_text in (('version', _('Version'), str), ('store', _('Store'), get_store_name)):
+            if name in changes and getattr(info, name):
+                replaced.append('%s: %s → %s' % (title, get_text(getattr(info, name)), get_text(changes[name])))
+        if replaced and not self._ask(_('Do you want to replace what is already in the file?'), '\n'.join(replaced)):
+            changes = {name: text for name, text in changes.items() if not getattr(info, name)}
+            if not changes:
+                return
+        try:
+            self._set_info(path, changes)
+        except (OSError, TableError) as e:
+            self._show_error(e)
+            self.reload()
+            return
+        self.reload()
+        self._blink(path)
+
+    def _ask(self, text, details=''):
+        dialog = Gtk.MessageDialog(transient_for=self.gc.main_window, modal=True, text=text,
+                                   message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.YES_NO)
+        if details:
+            dialog.format_secondary_text(details)
+        response = dialog.run()
+        dialog.destroy()
+        return response == Gtk.ResponseType.YES
+
     def _duplicate(self):
         try:
             path = self.library.duplicate(self._get_selected().path)
@@ -696,14 +862,28 @@ class LibraryPanel():
         if path is None:
             return
         try:
-            self.library.export(info.path, path)
-        except OSError as e:
+            is_json = not is_table_file(info.path)
+            new_extension = os.path.splitext(path)[1].lower()
+            data = None
+            if new_extension == ('.ct' if is_json else '.json'):
+                data = self.cheatlist.convert_file(info.path, not is_json)
+            self.library.export(info.path, path, data)
+        except (OSError, TableError) as e:
             self.cheatlist.show_error(_('Cannot save the file: %s') % (e,))
 
     # Signals
 
     def _selection_changed_cb(self, *_args):
-        self.export_button.set_sensitive(self._get_selected() is not None)
+        info = self._get_selected()
+        for button in (self.export_button, self.text_button):
+            button.set_sensitive(info is not None)
+        # the code of the loaded file is in the cheat list, see CheatList.edit_lua()
+        self.lua_button.set_sensitive(info is not None and (not info.error or info.path == self.cheatlist.path))
+        self._update_metadata_button()
+
+    def _update_metadata_button(self):
+        info = self._get_selected()
+        self.metadata_button.set_sensitive(info is not None and not info.error and self.cheatlist.target is not None)
 
     def _row_activated_cb(self, _treeview, path, _column):
         self._stop_waiting_for_edit()
@@ -727,6 +907,9 @@ class LibraryPanel():
         self._stop_waiting_for_edit()
         if event.window != self.treeview.get_bin_window():
             return False
+        if self.treeview.get_path_at_pos(int(event.x), int(event.y)) is None:
+            self.treeview.grab_focus() # first, since this can select a row
+        self.gc.deselect_on_empty_click(self.treeview, event)
         info, column, x = self._get_at(event.x, event.y)
         if event.button == 1:
             self._is_pressed = True
@@ -904,9 +1087,18 @@ class LibraryPanel():
                 return executable
         return name
 
+    def has_focused_file(self):
+        """
+        Returns True if a file is selected and the list or the input of a cell has the focus
+        """
+        focus = self.gc.main_window.get_focus()
+        return (self._get_selected() is not None and focus is not None
+                and (focus == self.treeview or focus.is_ancestor(self.treeview)))
+
     def _key_press_cb(self, _treeview, event):
         self._stop_waiting_for_edit()
-        if self._get_selected() is None:
+        # keys that the input of a cell does not use are passed on to the list
+        if self._is_editing or self._get_selected() is None:
             return False
         key = Gdk.keyval_name(event.keyval)
         if key == 'F2':
@@ -921,6 +1113,14 @@ class LibraryPanel():
             self._delete()
             return True
         return False
+
+    def _box_key_press_cb(self, _box, event):
+        modifiers = event.state & Gtk.accelerator_get_default_mod_mask()
+        if event.keyval != Gdk.KEY_Escape or modifiers or self._is_editing:
+            return False
+        self._stop_waiting_for_edit()
+        self.treeview.get_selection().unselect_all()
+        return True
 
     def _popup_menu_cb(self, _treeview):
         if self._get_selected() is None:

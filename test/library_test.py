@@ -126,6 +126,49 @@ with tempfile.TemporaryDirectory() as directory:
     check('info is saved once', read(outside).count(b'<GameConqueror>') == 1 and
           library.FileInfo(outside).version == '7' and library.FileInfo(outside).store == 'epic')
 
+    # Lua code
+    lua_table = os.path.join(directory, 'lua.ct')
+    cheattable.CheatTable.load(outside).save(lua_table)
+    lib.set_lua(lua_table, 'print("<a>")\nx = 1')
+    again = cheattable.CheatTable.load(lua_table)
+    check('Lua code', again.lua == 'print("<a>")\nx = 1' and again.info['version'] == '7' and
+          again.entries[0].children[0].notes == 'some <notes>', again.lua)
+    lib.set_lua(lua_table, 'y = 2')
+    check('Lua code is replaced', read(lua_table).count(b'<LuaScript>') == 1 and
+          cheattable.CheatTable.load(lua_table).lua == 'y = 2')
+    lib.set_lua(lua_table, ' ')
+    check('Lua code is removed', b'LuaScript' not in read(lua_table))
+    lib.set_lua(path, 'x = 1')
+    data = json.loads(read(path))
+    check('Lua code in JSON', library.read_lua(path) == data['lua'] == 'x = 1' and data['metadata']['version'] == 3 and
+          data['other'] == 5, data)
+    lib.set_lua(path, '')
+    check('Lua code is removed from JSON', library.read_lua(path) == '' and 'lua' not in json.loads(read(path)))
+    lib.set_lua(old, 'x = 1')
+    check('Lua code in format 1', library.read_lua(old) == 'x = 1' and
+          json.loads(read(old))['metadata']['version'] == 1)
+
+    # raw text
+    text_path = os.path.join(directory, 'text.json')
+    def write_text(data):
+        with open(text_path, 'wb') as f:
+            f.write(data)
+    for name, data in (('plain', 'ä\nb\n'.encode()), ('CRLF', b'a\r\nb\r\n'), ('UTF-8 mark', b'\xef\xbb\xbfa\nb'),
+                       ('UTF-16', 'ä\nb'.encode('utf-16')), ('broken', b'{"a": 1'), ('empty', b'')):
+        write_text(data)
+        file = library.TextFile(lib, text_path)
+        check('text without marks: ' + name, '\r' not in file.text and '\ufeff' not in file.text)
+        file.write(file.text)
+        check('text is kept: ' + name, read(text_path) == data, read(text_path))
+        check('own change: ' + name, not file.was_changed())
+    write_text(b'x')
+    check('change by something else', file.was_changed())
+    write_text(b'{"a": [1, 2.5]}')
+    check('one line of JSON', library.TextFile(lib, text_path).text == '{\n  "a": [\n    1,\n    2.5\n  ]\n}\n')
+    for data in (b'a\0b', b'\xff\xffab'):
+        write_text(data)
+        check_error('no text %s' % (data,), lambda: library.TextFile(lib, text_path), cheattable.TableError)
+
     # files that are not lists
     broken = os.path.join(root, 'broken.json')
     for text in ('', '{', '[]', '{"cheats": 1}', '<a/>', '[' * 100000):
@@ -157,6 +200,11 @@ with tempfile.TemporaryDirectory() as directory:
     check('duplicate', relative(lib.duplicate(second)) == 'Other.exe/x [2].json')
     lib.export(second, os.path.join(directory, 'exported.json'))
     check('export', read(os.path.join(directory, 'exported.json')) == read(second))
+    child = {'description': 'b', 'candidates': {'restarts': 1, 'pointers': ['a+1, 2']}}
+    check('no candidates in groups', json.loads(library.remove_candidates(json.dumps(
+        {'cheats': [{'type': 'group', 'cheats': [child]}], 'candidates': 1}).encode())) ==
+        {'cheats': [{'type': 'group', 'cheats': [{'description': 'b'}]}], 'candidates': 1})
+    check('damaged files are not changed', library.remove_candidates(b'{"candidates": ') == b'{"candidates": ')
     for name in ('x', 'x [1]', 'x [2]'):
         lib.delete(os.path.join(root, 'Other.exe', name + '.json'))
     check('empty directories are deleted', not os.path.exists(os.path.join(root, 'Other.exe')))

@@ -24,21 +24,23 @@ from gi.repository import Gdk
 from gi.repository import GLib
 from gi.repository import Gtk
 
+import misc
 import pointerfinder
 
 log = logging.getLogger(__name__) # only shown by scripts/dev.sh
 
 UPDATE_INTERVAL = 200 # in milliseconds
-MAX_SHOWN = 10        # candidates in the details
 TEXT_WIDTH = 55       # in characters
+SUCCESS_COLORS = ('#187a4c', '#8ff0a4') # on a light and on a dark background
 
-SEARCH, RESTART, VALUE, DONE, FAILED = range(5)
+SEARCH, RESTART, VALUE, DONE, UNCONFIRMED, FAILED = range(6)
 
 
 class PointerWindow():
     """
     gc: the GameConqueror
-    entry: an entry of the cheat list with a plain address
+    entry: an entry of the cheat list with a plain address, or with candidates of an earlier search.
+           They are checked again instead of searching.
     is_thorough: do not try a quick search first
     on_closed: function that is called when the window was closed. The argument is True if the user
                starts over, and the next search should be thorough.
@@ -53,7 +55,7 @@ class PointerWindow():
         self._process = gc.process       # None if its description could not be read
         self._process_name = gc.process_name
         self._instance = self._get_instance()
-        self._candidates = []
+        self._selection = pointerfinder.Selection([])
         self._search = None
         self._thread = None
         self._was_thorough = False # the search that found the candidates
@@ -63,7 +65,13 @@ class PointerWindow():
                   entry.typestr, entry.value)
         self._init_window()
         self._timer = GLib.timeout_add(UPDATE_INTERVAL, self._update)
-        self._start_search(is_thorough)
+        candidates = [i for i in map(pointerfinder.Candidate.from_text, entry.candidates) if i is not None]
+        if candidates:
+            log.debug('continues with %d candidates that passed %d restarts', len(candidates), entry.restarts)
+            self._selection = pointerfinder.Selection(candidates, entry.restarts, entry.checked_instance)
+            self._ask_for_value()
+        else:
+            self._start_search(is_thorough)
 
     # Widgets
 
@@ -97,19 +105,18 @@ class PointerWindow():
         self._input_row.pack_start(self._check_button, False, False, 0)
         self._hint = Gtk.Label(xalign=0, wrap=True, width_chars=TEXT_WIDTH, max_width_chars=TEXT_WIDTH)
 
-        self._details = Gtk.Expander(label=_('Details'))
-        self._details_text = Gtk.Label(xalign=0, selectable=True, can_focus=False)
-        window = Gtk.ScrolledWindow()
-        window.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
-        window.add(self._details_text)
-        self._details.add(window)
+        self._restarts_label = Gtk.Label(xalign=0)
+        self._candidates_label = Gtk.Label(xalign=0)
+        self._counts_row = Gtk.Box(spacing=12)
+        self._counts_row.pack_start(self._restarts_label, False, False, 0)
+        self._counts_row.pack_start(self._candidates_label, False, False, 0)
 
         buttons = Gtk.Box(spacing=5, halign=Gtk.Align.END)
         self._buttons = {}
         for name, text, function in (
                 ('thorough', _('Search more thoroughly'), self._search_thoroughly),
                 ('restart', _('Start over'), self._start_over),
-                ('skip', _('Skip the check'), self._skip),
+                ('best', _('Use the best one now'), self._use_best_now),
                 ('cancel', _('Cancel'), self.close),
                 ('close', _('Close'), self.close)):
             button = Gtk.Button(label=text)
@@ -119,7 +126,7 @@ class PointerWindow():
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, border_width=12)
         for widget in (steps, Gtk.Separator(), self._text, self._progress, self._input_row, self._hint,
-                       self._details, buttons):
+                       self._counts_row, buttons):
             box.pack_start(widget, False, False, 0)
         box.show_all()
         self.window.add(box)
@@ -129,12 +136,12 @@ class PointerWindow():
     # show a step of the assistant
     def _show(self, state, text, hint='', buttons=('close',)):
         self._state = state
-        log.debug('step %s: %s', ('SEARCH', 'RESTART', 'VALUE', 'DONE', 'FAILED')[state], text)
-        # the search is the step that failed
-        current = {DONE: 3, FAILED: 0}.get(state, state)
+        log.debug('step %s: %s', ('SEARCH', 'RESTART', 'VALUE', 'DONE', 'UNCONFIRMED', 'FAILED')[state], text)
+        # the search is the step that failed, and the check is the one that was not finished
+        current = {DONE: 3, UNCONFIRMED: VALUE, FAILED: SEARCH}.get(state, state)
         for i, (icon, label, title) in enumerate(self._steps):
             name = 'object-select-symbolic' if i < current else 'go-next-symbolic' if i == current else None
-            if i == current and state == FAILED:
+            if i == current and state in (UNCONFIRMED, FAILED):
                 name = 'dialog-warning-symbolic'
             if name is None:
                 icon.clear()
@@ -148,7 +155,7 @@ class PointerWindow():
         self._progress.set_visible(state == SEARCH)
         self._input_row.set_visible(state == VALUE)
         self._show_buttons(buttons)
-        self._update_details()
+        self._update_counts()
         self.window.show()
 
     def _set_hint(self, text):
@@ -159,13 +166,13 @@ class PointerWindow():
         for name, button in self._buttons.items():
             button.set_visible(name in names)
 
-    def _update_details(self):
-        self._details.set_visible(bool(self._candidates))
-        lines = [_('Pointers that lead to the value: %d') % (len(self._candidates),)]
-        lines += [candidate.format() for candidate in self._candidates[:MAX_SHOWN]]
-        if len(self._candidates) > MAX_SHOWN:
-            lines.append('...')
-        self._details_text.set_text('\n'.join(lines))
+    def _update_counts(self):
+        count = len(self._selection.candidates)
+        self._counts_row.set_visible(count > 0)
+        color = SUCCESS_COLORS[misc.has_dark_theme(self.window)]
+        for label, text, number in ((self._restarts_label, _('Restarts: %s'), self._selection.restarts),
+                                    (self._candidates_label, _('Possible addresses: %s'), count)):
+            label.set_markup(GLib.markup_escape_text(text) % ('<span foreground="%s">%d</span>' % (color, number),))
 
     def _update_check_button(self):
         self._check_button.set_sensitive(
@@ -182,7 +189,8 @@ class PointerWindow():
 
     def close(self):
         """
-        Closes the window. The entry keeps its old address unless a permanent one was confirmed.
+        Closes the window. The entry keeps its old address unless a new one was confirmed or the
+        user chose the best one.
         """
         if not self._is_closed:
             self.window.destroy()
@@ -195,9 +203,10 @@ class PointerWindow():
         self._on_closed(self._starts_over)
 
     # The user does not want to find out if the best candidate is right
-    def _skip(self):
+    def _use_best_now(self):
         self._use_best()
-        self.close()
+        self._show(UNCONFIRMED, _('"%s" now uses the most likely address, but that may stop working after a restart.')
+                   % (self._entry.description,), self._get_final_hint())
 
     # The address that the user found is not valid anymore, so a new scan is needed
     def _start_over(self):
@@ -292,7 +301,7 @@ class PointerWindow():
         elif not self._list.has_entry(self._entry):
             self.close()
         elif candidates:
-            self._candidates = candidates
+            self._selection = pointerfinder.Selection(candidates, 0, self._instance)
             self._was_thorough = search.is_thorough
             self._ask_for_restart()
         elif search.is_thorough:
@@ -310,25 +319,45 @@ class PointerWindow():
 
     # The address of the entry
 
-    # The list shows this as a permanent address, so do not use one that may be wrong without asking
+    # The list shows this as a permanent address, so do not use one that may be wrong without asking.
+    # The entry also gets the other candidates, in case that this one stops working.
     def _use_best(self):
-        self._expression = self._candidates[0].base, self._candidates[0].get_offsets()
-        self._list.set_expression(self._entry, *self._expression)
-        log.debug('uses %s', self._candidates[0].format())
+        candidates = self._selection.candidates
+        self._expression = candidates[0].base, candidates[0].get_offsets()
+        saved = [i.to_text() for i in candidates[:pointerfinder.MAX_SAVED]] if len(candidates) > 1 else []
+        self._list.set_expression(self._entry, *self._expression, saved, self._selection.restarts,
+                                  self._selection.instance)
+        log.debug('uses %s, %d of %d candidates are saved', candidates[0].format(), len(saved), len(candidates))
+
+    def _get_final_hint(self):
+        text = _('Do not forget to save the cheat list.')
+        if self._entry.candidates:
+            text = _('The other possible addresses are kept with the entry. If this one stops working, use '
+                     '"Find permanent address..." on the entry again to choose from them.') + '\n\n' + text
+        return text
 
     # Step 2
 
     def _ask_for_restart(self):
-        self._show(RESTART, _('Close the game, start it again and load your save. This window continues by itself.'),
-                   _('This is needed to find out which of the addresses are really permanent. '
-                     'The scan results will be cleared.'), ('skip', 'cancel'))
+        warning = _('"Use the best one now" ends this early, but that address may stop working after a restart.')
+        if self._selection.restarts == 0:
+            text = _('Close the game, start it again and load your save. This window continues by itself.')
+            hint = _('This is needed to find out which of the addresses are really permanent. '
+                     'The scan results will be cleared.')
+        else:
+            text = _('Possible addresses that are left: %d. Restart the game again to narrow them down. '
+                     'This window continues by itself.') % (len(self._selection.candidates),)
+            hint = _('Change something this time if you can. For example, load another save or do not open the '
+                     'inventory. This removes addresses that only work in some situations.')
+        self._show(RESTART, text, hint + '\n\n' + warning, ('best', 'cancel'))
 
     # Step 3
 
     def _ask_for_value(self):
+        self._selection.start_round()
         self._input.set_text('')
         self._show(VALUE, _('What is the value of "%s" in the game now?') % (self._entry.description,),
-                   _('Load your save first if you have not done that yet.'), ('skip', 'cancel'))
+                   _('Load your save first if you have not done that yet.'), ('best', 'cancel'))
         self._update_check_button()
         self._input.grab_focus()
         self.window.present()
@@ -344,9 +373,9 @@ class PointerWindow():
             log.debug('at %X: %s', address, value)
             return pointerfinder.is_same_value(self._entry.typestr, text, value)
         log.debug('checks for the value %r', text)
-        matches, address_count = pointerfinder.check_candidates(target, self._candidates, is_match)
+        matches, address_count = pointerfinder.check_candidates(target, self._selection.candidates, is_match)
         if not matches:
-            # the best candidate is wrong too, so there is no button to skip the check
+            # the best candidate is wrong too, so there is no button to use it
             if self._was_thorough:
                 self._set_hint(_('None of the addresses has this value. Is your save loaded, and is the value right? '
                                  'Then try again. If this does not help, start over with a new scan for the value.'))
@@ -358,13 +387,18 @@ class PointerWindow():
                 self._show_buttons(('thorough', 'cancel'))
             self._input.grab_focus()
             return
-        self._candidates = matches
         if address_count > 1:
+            self._selection.candidates = matches
             self._input.set_text('')
             self._show(VALUE, _('Several addresses have this value. Change the value in the game, '
-                                'then enter the new one.'), buttons=('skip', 'cancel'))
+                                'then enter the new one.'), buttons=('best', 'cancel'))
             self._input.grab_focus()
             return
+        is_done = self._selection.finish_round(matches, self._instance)
+        log.debug('%d candidates have passed %d restarts', len(matches), self._selection.restarts)
+        if not is_done:
+            self._ask_for_restart()
+            return
         self._use_best()
-        self._show(DONE, _('Done. "%s" will be found again after a restart.') % (self._entry.description,),
-                   _('Do not forget to save the cheat list.'))
+        self._show(DONE, _('Done. "%s" has an address that still worked after every restart. Number of restarts: %d')
+                   % (self._entry.description, self._selection.restarts), self._get_final_hint())

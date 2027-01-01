@@ -28,6 +28,9 @@ MAX_DEPTH = 100
 # our own elements, Cheat Engine does not know them
 INFO_ELEMENT = 'GameConqueror'
 NOTES_ELEMENT = 'GameConquerorNotes'
+CANDIDATES_ELEMENT = 'GameConquerorCandidates'
+# what JSON files have under names of our own, see Entry.get_extras()
+CONTENT_ELEMENTS = ('ID', 'Description', NOTES_ELEMENT, 'Address', 'Offsets', 'AssemblerScript')
 INFO_NAMES = ('executable', 'base_address', 'version', 'store', 'note', 'created', 'updated')
 
 GROUP = 'group'
@@ -100,6 +103,8 @@ class Entry():
         self.is_supported = True
         self.address = address     # an expression
         self.offsets = []          # expressions, the one of the innermost pointer is the last one
+        self.candidates = []       # other pointers that may lead to the value, see pointerfinder.Candidate.to_text()
+        self.restarts = 0          # how many restarts of the game the candidates have passed
         self.length = length       # of strings and byte arrays
         self.script = ''
         self.color = None          # '#rrggbb'
@@ -115,6 +120,7 @@ class Entry():
         self.is_active = False     # an enabled script, or a locked value
         self.value = None          # as text, None if it could not be read
         self.current_address = None
+        self.checked_instance = None # the instance of the game in which the candidates were checked last
         self.state = None          # ScriptState of an enabled script
 
     # what is only written if it was changed
@@ -181,12 +187,27 @@ class Entry():
         offsets = element.find('Offsets')
         if offsets is not None:
             self.offsets = [(i.text or '0').strip() for i in offsets.findall('Offset')]
+        candidates = element.find(CANDIDATES_ELEMENT)
+        if candidates is not None:
+            self.candidates = [i.strip() for i in (candidates.text or '').splitlines() if i.strip()]
+            try:
+                self.restarts = max(0, int(candidates.get('restarts') or 0))
+            except ValueError:
+                pass
         drop_down = element.find('DropDownList')
         if drop_down is not None:
             self.drop_down = DropDownList(drop_down)
         self.drop_down_link = get('DropDownListLink') or None
 
     def to_element(self):
+        element = self._make_element()
+        if self.children:
+            children = ElementTree.SubElement(element, 'CheatEntries')
+            children.extend(i.to_element() for i in self.children)
+        return element
+
+    # Return the element without the children
+    def _make_element(self):
         element = ElementTree.Element('CheatEntry')
         if self._element is not None:
             element.extend(copy.deepcopy([i for i in self._element if i.tag != 'CheatEntries']))
@@ -200,7 +221,7 @@ class Entry():
                 child = ElementTree.SubElement(element, name)
             child.text = text
 
-        put('ID', str(self.id))
+        put('ID', None if self.id is None else str(self.id))
         put('Description', '"%s"' % (clean_text(self.description),))
         put(NOTES_ELEMENT, clean_text(self.notes) or None)
         if self._element is None or self._loaded != self._get_state():
@@ -228,10 +249,57 @@ class Entry():
                     offsets = ElementTree.SubElement(element, 'Offsets')
                     for text in self.offsets:
                         ElementTree.SubElement(offsets, 'Offset').text = text
-        if self.children:
-            children = ElementTree.SubElement(element, 'CheatEntries')
-            children.extend(i.to_element() for i in self.children)
+            put(CANDIDATES_ELEMENT, clean_text('\n'.join(self.candidates)) or None)
+            if self.candidates:
+                element.find(CANDIDATES_ELEMENT).set('restarts', str(self.restarts))
         return element
+
+    def get_extras(self):
+        """
+        Returns what a cheat table has about this entry, but not its public attributes that a JSON
+        file saves by itself. This is a list for add_extras().
+        """
+        plain = Entry(self.kind, self.description, self.typestr, self.address, self.length)
+        plain.id, plain.notes, plain.script, plain.offsets = self.id, self.notes, self.script, self.offsets
+        plain.candidates, plain.restarts = self.candidates, self.restarts
+        plain.is_supported = self.is_supported
+        known = plain._make_element()
+        extras = []
+        for child in self._make_element():
+            if child.tag == 'LastState': # an old value
+                continue
+            extra = element_to_object(child)
+            other = known.find(child.tag)
+            if other is not None and child.tag in CONTENT_ELEMENTS:
+                if not any(i.attrib for i in child.iter()):
+                    continue
+                child = copy.deepcopy(child) # only the attributes are not known
+                for i in child.iter():
+                    i.text = None
+                extra = element_to_object(child)
+            elif other is not None and element_to_object(other) == extra:
+                continue
+            extras.append(extra)
+        return sorted(extras, key=lambda extra: extra['name']) # the order has no meaning
+
+    def add_extras(self, extras):
+        """
+        Returns an entry that also has the result of get_extras(). Raises ValueError.
+        """
+        element = self._make_element()
+        for extra in objects_to_elements(extras):
+            old = element.find(extra.tag)
+            if old is not None and extra.tag in CONTENT_ELEMENTS:
+                for i, other in zip(old.iter(), extra.iter()):
+                    i.attrib.update(other.attrib)
+                continue
+            if old is not None:
+                element.remove(old)
+            element.append(extra)
+        entry = Entry.from_element(element)
+        entry.value, entry.current_address = self.value, self.current_address
+        entry.children = self.children
+        return entry
 
     def walk(self):
         """
@@ -249,6 +317,41 @@ def clean_text(text):
     return re.sub('[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]', '', text)
 
 
+def element_to_object(element):
+    """
+    Returns an XML element as an object for a JSON file
+    """
+    children = [element_to_object(i) for i in element]
+    text = element.text or ''
+    return {'name': element.tag,
+            **({'attributes': dict(element.attrib)} if element.attrib else {}),
+            **({'text': text} if text.strip() else {}),
+            **({'children': children} if children else {})}
+
+
+def objects_to_elements(objects, depth=0):
+    """
+    The reverse for a list of objects. Raises ValueError if they are not valid.
+    """
+    def check(is_valid):
+        if not is_valid:
+            raise ValueError
+    def is_name(name):
+        return isinstance(name, str) and re.fullmatch(r'[A-Za-z_][\w.-]*', name) is not None
+    check(isinstance(objects, list) and depth <= MAX_DEPTH)
+    elements = []
+    for data in objects:
+        check(isinstance(data, dict) and is_name(data.get('name')))
+        attributes, text = data.get('attributes', {}), data.get('text', '')
+        check(isinstance(attributes, dict) and isinstance(text, str))
+        check(all(is_name(name) and isinstance(value, str) for name, value in attributes.items()))
+        element = ElementTree.Element(data['name'], {name: clean_text(i) for name, i in attributes.items()})
+        element.text = clean_text(text) or None
+        element.extend(objects_to_elements(data.get('children', []), depth + 1))
+        elements.append(element)
+    return elements
+
+
 def read_root(path):
     """
     Returns the root element of a table. Raises TableError or OSError.
@@ -256,7 +359,13 @@ def read_root(path):
     if os.path.getsize(path) > MAX_FILE_SIZE:
         raise TableError(_('This file is too large.'))
     with open(path, 'rb') as f:
-        data = f.read()
+        return parse_root(f.read())
+
+
+def parse_root(data):
+    """
+    Returns the root element for the contents of a file. Raises TableError.
+    """
     # tables do not need this, and it could make a small file huge
     if re.search(rb'<!(DOCTYPE|ENTITY)', data):
         raise TableError(_('This is not a cheat table.'))
@@ -298,6 +407,31 @@ def set_info(root, info):
                 ElementTree.SubElement(element, name).text = clean_text(info[name])
 
 
+def remove_candidates(root):
+    """
+    Removes the other possible pointers of all entries. Returns False if there are none.
+    """
+    parents = [i for i in root.iter('CheatEntry') if i.find(CANDIDATES_ELEMENT) is not None]
+    for parent in parents:
+        for element in parent.findall(CANDIDATES_ELEMENT):
+            parent.remove(element)
+    return bool(parents)
+
+
+def set_lua(root, lua):
+    """
+    Replaces the Lua code of a table
+    """
+    element = root.find('LuaScript')
+    if not lua.strip():
+        if element is not None:
+            root.remove(element)
+        return
+    if element is None:
+        element = ElementTree.SubElement(root, 'LuaScript')
+    element.text = clean_text(lua)
+
+
 class CheatTable():
     """
     The contents of a file. What Game Conqueror does not know is kept for saving.
@@ -314,6 +448,42 @@ class CheatTable():
         Returns False if there are contents of a file that have to be kept
         """
         return self._root is None
+
+    def get_extras(self):
+        """
+        Returns the contents of a cheat table that Game Conqueror does not know, as a list for set_extras()
+        """
+        return [element_to_object(element) for element in self._get_unknown()
+                if element.tag != 'UserdefinedSymbols']
+
+    def set_extras(self, extras):
+        """
+        Has to be called before this table is used. Raises ValueError.
+        """
+        elements = objects_to_elements(extras)
+        if elements:
+            self._root = ElementTree.Element('CheatTable', {'CheatEngineTableVersion': TABLE_VERSION})
+            self._root.extend(elements)
+
+    # the signature is for the old contents
+    def _get_unknown(self):
+        return [element for element in (self._root if self._root is not None else [])
+                if element.tag not in ('CheatEntries', 'LuaScript', 'Signature', INFO_ELEMENT)]
+
+    # Add the symbols that are not in the element yet, e.g. those from another file
+    def _add_symbols(self, root):
+        parent = root.find('UserdefinedSymbols')
+        known = set()
+        if parent is not None:
+            known = {(i.findtext('Name', '').strip(), i.findtext('Address', '').strip()) for i in parent}
+        for symbol in self.symbols:
+            if symbol not in known:
+                known.add(symbol)
+                if parent is None:
+                    parent = ElementTree.SubElement(root, 'UserdefinedSymbols')
+                element = ElementTree.SubElement(parent, 'SymbolEntry')
+                for name, text in zip(('Name', 'Address'), symbol):
+                    ElementTree.SubElement(element, name).text = text
 
     @classmethod
     def load(cls, path):
@@ -356,10 +526,8 @@ class CheatTable():
                                                  if self._root is None else dict(self._root.attrib))
         children = ElementTree.SubElement(root, 'CheatEntries')
         children.extend(entry.to_element() for entry in self.entries)
-        # the signature is for the old contents
-        for element in self._root if self._root is not None else []:
-            if element.tag not in ('CheatEntries', 'LuaScript', 'Signature', INFO_ELEMENT):
-                root.append(copy.deepcopy(element))
+        root.extend(copy.deepcopy(self._get_unknown()))
+        self._add_symbols(root)
         if self.lua.strip():
             ElementTree.SubElement(root, 'LuaScript').text = self.lua
         set_info(root, self.info)

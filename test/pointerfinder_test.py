@@ -46,9 +46,32 @@ for typestr, text, expected in (('int32', '1,500', True), ('int32', 'x', False),
 candidate = Candidate('game.dll+10', (0xb8, 0, 0x28))
 check('offsets', candidate.get_offsets() == ['28', '0', 'B8'], candidate.get_offsets())
 check('format', candidate.format() == '[[[game.dll+10]+B8]+0]+28', candidate.format())
-best = [Candidate('a.exe+1', (0x100,)), Candidate('a.exe+1', (8, 8)), Candidate('a.exe+1', (0x100, 8)),
+best = [Candidate('a.exe+1', (8, 8)), Candidate('a.exe+1', (0x100,)), Candidate('a.exe+1', (0x100, 8)),
+        Candidate('a.exe+1', (0xB8, 0, 0x60, 0x50, 0x10, 0x58, 0x1C)), Candidate('a.exe+1', (0x920, 0x160, 0x58, 0x1C)),
         Candidate('libc.so.6+1', (0,), True)]
 check('rank', sorted(reversed(best), key=Candidate.get_rank) == best)
+# the text that is saved with an entry
+for i in (candidate, Candidate('My Game.exe+1A', (0,)), Candidate('"a, 12"+1', (1, 2))):
+    saved = Candidate.from_text(i.to_text())
+    check('saved', saved is not None and (saved.base, saved.steps) == (i.base, i.steps), i.to_text())
+for text in ('', 'game.dll+10', 'game.dll, 8', 'game.dll+10, x', '[game.dll+10]+8, 8', 'game.dll+10, -8'):
+    check('bad text', Candidate.from_text(text) is None, text)
+
+# when to stop restarting the game
+def finish(counts, restarts=0, instance=0):
+    selection = pointerfinder.Selection([candidate] * counts[0], restarts, instance)
+    results = []
+    for number, count in enumerate(counts[1:], 1):
+        selection.start_round()
+        results.append(selection.finish_round([candidate] * count, number))
+    return results, selection.restarts
+for counts, expected in (((18102, 442, 9, 9), [False, False, True]), ((9, 1), [True]), ((9, 9, 9), [False, True]),
+                         ((9, 9, 5, 1), [False, False, True]), ((1, 1), [True])):
+    check('rounds', finish(counts) == (expected, len(expected)), (counts, finish(counts)))
+# it is not known if the game was restarted since the candidates were saved
+check('unknown instance', finish((9, 9, 9), 1, None) == ([False, True], 2), finish((9, 9, 9), 1, None))
+check('same instance', finish((9, 9), 5, 1) == ([False], 5) and finish((9, 1), 0, 1) == ([False], 0))
+
 for path, expected in (('/usr/lib/libc.so.6', True), ('/lib/x86_64-linux-gnu/libc.so.6', True),
                        ('/x/drive_c/windows/system32/user32.dll', True), ('/x/files/lib/wine/x86_64-unix/ntdll.so', True),
                        ('/home/x/steamapps/common/Game/GameAssembly.dll', False), ('/usr/bin/game', False),
@@ -91,6 +114,15 @@ try:
     check('search', result == pointerfinder.OK and len(found) == 1, (result, [i.format() for i in candidates[:5]]))
     check('progress', search.get_progress() == 1)
     check('evaluate', process.evaluate(base, Candidate(base, steps).get_offsets()) == address)
+    # an empty pointer leads nowhere, except for scripts
+    write_pointer(starts[1] + 0x18, 0)
+    for text, offsets in ((base, Candidate(base, steps).get_offsets()), (Candidate(base, steps).format(), [])):
+        try:
+            check('empty pointer', False, process.evaluate(text, offsets))
+        except target.TargetError:
+            pass
+        check('empty pointer in a script', process.evaluate(text, offsets, allow_null=True) == 0x56C)
+    write_pointer(starts[1] + 0x18, starts[2])
     check('run', pointerfinder.Search(backend, os.getpid(), address).run()[0] == pointerfinder.OK)
 
     search = pointerfinder.Search(backend, os.getpid(), address)

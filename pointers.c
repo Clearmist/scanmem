@@ -50,11 +50,15 @@
 /* The largest number of locations that a level keeps for the next one */
 #define MAX_LOCATIONS ((size_t)1 << 20)
 
-/* A pointer can lead to several locations of the previous level. Only the nearest are used. */
+/* A pointer can lead to several locations of the previous level. Only those with the shortest
+   distance to the address are used, see set_distance(). */
 #define MAX_SUCCESSORS 4
 
 /* Routes that begin with the same static pointer */
-#define MAX_ROUTES_PER_POINTER 16
+#define MAX_ROUTES_PER_POINTER 32
+
+/* Each level counts its locations by distance, so this limits the memory for that */
+#define MAX_DISTANCE ((uint64_t)1 << 24)
 
 /* One bit for each page of 256 GiB. Pages with that distance share their bit. */
 #define PAGE_SHIFT 12
@@ -65,6 +69,7 @@ typedef struct {
     uint64_t value;             /* of the pointer at this address */
     uint32_t successor;         /* index of the first location that it leads to */
     uint32_t num_successors;
+    uint32_t distance;          /* to the address, see set_distance() */
 } location_t;
 
 typedef struct {
@@ -81,15 +86,16 @@ typedef struct {
     size_t *block_counts;       /* the number of blocks up to the end of each range */
     size_t num_blocks;
     uint8_t *filter;            /* the pages that pointers of this level lead to */
-    size_t *offset_counts;      /* locations of this level by their smallest offset */
+    uint64_t max_distance;      /* that is possible */
+    size_t *distance_counts;    /* locations of this level by their distance */
 
     unsigned int level;         /* starts with 1 */
     const locations_t *previous;
     size_t next_block;
     size_t num_locations;       /* of this level, without static ones */
-    uint64_t offset_limit;      /* gets smaller if there are too many locations */
+    uint64_t distance_limit;    /* gets smaller if there are too many locations */
     int result;
-    pthread_mutex_t mutex;      /* to change offset_limit */
+    pthread_mutex_t mutex;      /* to change distance_limit */
 } finder_t;
 
 typedef struct {
@@ -97,7 +103,7 @@ typedef struct {
     pthread_t thread;
     locations_t locations;
     locations_t statics;
-    uint64_t offset_limit;      /* that was applied to `locations` */
+    uint64_t distance_limit;    /* that was applied to `locations` */
 } worker_t;
 
 
@@ -161,42 +167,52 @@ static void set_result(finder_t *finder, int result)
                                 __ATOMIC_RELAXED, __ATOMIC_RELAXED);
 }
 
-static uint64_t smallest_offset(const finder_t *finder, const location_t *location)
-{
-    return finder->previous->items[location->successor].address - location->value;
-}
-
-static void remove_large_offsets(const finder_t *finder, locations_t *list, uint64_t limit)
+static void remove_large_distances(locations_t *list, uint64_t limit)
 {
     size_t count = 0;
 
     for (size_t i = 0; i < list->count; i++) {
-        if (smallest_offset(finder, &list->items[i]) <= limit)
+        if (list->items[i].distance <= limit)
             list->items[count++] = list->items[i];
     }
     list->count = count;
 }
 
-/* Choose the largest limit that leaves at most MAX_LOCATIONS. Offset 0 is always allowed. */
-static void reduce_offset_limit(finder_t *finder)
+/* Choose the largest limit that leaves at most MAX_LOCATIONS. Distance 0 is always allowed. */
+static void reduce_distance_limit(finder_t *finder)
 {
     pthread_mutex_lock(&finder->mutex);
     if (__atomic_load_n(&finder->num_locations, __ATOMIC_RELAXED) > 2 * MAX_LOCATIONS) {
         uint64_t limit = 0;
-        size_t count = __atomic_load_n(&finder->offset_counts[0], __ATOMIC_RELAXED);
+        size_t count = __atomic_load_n(&finder->distance_counts[0], __ATOMIC_RELAXED);
 
-        while (limit < finder->offset_limit) {
-            size_t more = __atomic_load_n(&finder->offset_counts[limit + 1], __ATOMIC_RELAXED);
+        while (limit < finder->distance_limit) {
+            size_t more = __atomic_load_n(&finder->distance_counts[limit + 1], __ATOMIC_RELAXED);
 
             if (count + more > MAX_LOCATIONS)
                 break;
             count += more;
             limit++;
         }
-        __atomic_store_n(&finder->offset_limit, limit, __ATOMIC_RELAXED);
+        __atomic_store_n(&finder->distance_limit, limit, __ATOMIC_RELAXED);
         __atomic_store_n(&finder->num_locations, count, __ATOMIC_RELAXED);
     }
     pthread_mutex_unlock(&finder->mutex);
+}
+
+/* The distance of a location is the smallest sum of the offsets that lead from it to the address.
+   Routes that only work by chance often lead over other objects near the right one, and need a
+   large offset to get from there to the address. The offsets of the right route are mostly small,
+   but a single one can be large. */
+static void set_distance(location_t *location, const locations_t *previous)
+{
+    const location_t *items = previous->items + location->successor;
+    uint64_t best = UINT32_MAX;
+
+    /* the offsets are in ascending order */
+    for (size_t i = 0; i < location->num_successors && items[i].address - location->value < best; i++)
+        best = MIN(best, items[i].address - location->value + items[i].distance);
+    location->distance = best;
 }
 
 /* Returns false if there is no memory left */
@@ -207,17 +223,13 @@ static bool check_pointer(worker_t *worker, uint64_t address, uint64_t value, co
     const locations_t *previous = finder->previous;
     location_t location = { .address = address, .value = value };
     size_t i = find_location(previous, value);
-    uint64_t offset;
 
-    if (i == previous->count || (offset = previous->items[i].address - value) > search->max_offset)
+    if (i == previous->count || previous->items[i].address - value > search->max_offset)
         return true;
 
     location.successor = i;
-    while (location.num_successors < MAX_SUCCESSORS && i < previous->count &&
-           previous->items[i].address - value <= search->max_offset) {
-        location.num_successors++;
-        i++;
-    }
+    location.num_successors = find_location(previous, value + search->max_offset + 1) - i;
+    set_distance(&location, previous);
 
     if (is_in_ranges(search->static_ranges, search->num_static_ranges, address))
         return append(&worker->statics, &location);
@@ -225,24 +237,26 @@ static bool check_pointer(worker_t *worker, uint64_t address, uint64_t value, co
     if (finder->level == search->max_level)
         return true; /* there is no next level */
 
-    const uint64_t limit = __atomic_load_n(&finder->offset_limit, __ATOMIC_RELAXED);
-    if (limit != worker->offset_limit) {
-        remove_large_offsets(finder, &worker->locations, limit);
-        worker->offset_limit = limit;
+    const uint64_t limit = __atomic_load_n(&finder->distance_limit, __ATOMIC_RELAXED);
+    if (limit != worker->distance_limit) {
+        remove_large_distances(&worker->locations, limit);
+        worker->distance_limit = limit;
     }
-    if (offset > limit)
+    if (location.distance > limit)
         return true;
 
-    /* longer routes over the same location are not better, and could be endless */
+    /* A longer route over the same location is only better if it has a shorter distance. Then the
+       other one probably works by chance. This also prevents endless routes. */
     for (unsigned int level = 0; level < finder->level; level++) {
         i = find_location(&levels[level], address);
-        if (i < levels[level].count && levels[level].items[i].address == address)
+        if (i < levels[level].count && levels[level].items[i].address == address &&
+            location.distance >= levels[level].items[i].distance)
             return true;
     }
 
-    __atomic_fetch_add(&finder->offset_counts[offset], 1, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&finder->distance_counts[location.distance], 1, __ATOMIC_RELAXED);
     if (__atomic_add_fetch(&finder->num_locations, 1, __ATOMIC_RELAXED) > 2 * MAX_LOCATIONS)
-        reduce_offset_limit(finder);
+        reduce_distance_limit(finder);
     return append(&worker->locations, &location);
 }
 
@@ -411,15 +425,15 @@ static int search_level(finder_t *finder, worker_t *workers, size_t num_workers,
 
     finder->next_block = 0;
     finder->num_locations = 0;
-    finder->offset_limit = finder->search->max_offset;
-    memset(finder->offset_counts, 0, (finder->search->max_offset + 1) * sizeof(*finder->offset_counts));
+    finder->distance_limit = finder->max_distance;
+    memset(finder->distance_counts, 0, (finder->max_distance + 1) * sizeof(*finder->distance_counts));
     change_filter(finder, true);
 
     /* the new threads inherit the mask: signals are for the threads of the front-end */
     sigfillset(&all_signals);
     pthread_sigmask(SIG_SETMASK, &all_signals, &old_signals);
     for (size_t i = 0; i < num_workers; i++)
-        workers[i].offset_limit = finder->offset_limit;
+        workers[i].distance_limit = finder->distance_limit;
     while (num_threads + 1 < num_workers &&
            pthread_create(&workers[num_threads + 1].thread, NULL, run_worker, &workers[num_threads + 1]) == 0)
         num_threads++;
@@ -431,8 +445,8 @@ static int search_level(finder_t *finder, worker_t *workers, size_t num_workers,
     change_filter(finder, false);
 
     for (size_t i = 0; i < num_workers; i++) {
-        if (workers[i].offset_limit != finder->offset_limit)
-            remove_large_offsets(finder, &workers[i].locations, finder->offset_limit);
+        if (workers[i].distance_limit != finder->distance_limit)
+            remove_large_distances(&workers[i].locations, finder->distance_limit);
     }
     is_merged = merge(locations, workers, num_workers, false);
     is_merged = merge(statics, workers, num_workers, true) && is_merged;
@@ -468,30 +482,57 @@ static size_t write_routes(writer_t *writer, const location_t *location, unsigne
         writer->num_routes++;
         return 1;
     }
-    for (size_t i = 0; i < location->num_successors && count < max_routes; i++) {
-        const location_t *next = &writer->levels[level - 1].items[location->successor + i];
+
+    /* the best ones in ascending order */
+    const location_t *items = writer->levels[level - 1].items + location->successor;
+    size_t best[MAX_SUCCESSORS];
+    uint64_t best_distances[MAX_SUCCESSORS];
+    size_t num_best = 0;
+
+    for (size_t i = 0; i < location->num_successors; i++) {
+        const uint64_t distance = items[i].address - location->value + items[i].distance;
+        size_t pos = num_best;
+
+        if (num_best == MAX_SUCCESSORS) {
+            if (distance >= best_distances[--pos])
+                continue;
+        } else {
+            num_best++;
+        }
+        for (; pos > 0 && best_distances[pos - 1] > distance; pos--) {
+            best[pos] = best[pos - 1];
+            best_distances[pos] = best_distances[pos - 1];
+        }
+        best[pos] = i;
+        best_distances[pos] = distance;
+    }
+
+    for (size_t i = 0; i < num_best && count < max_routes; i++) {
+        const location_t *next = &items[best[i]];
+        /* leave some routes for the others, because this one can be wrong */
+        const size_t share = (max_routes - count + num_best - i - 1) / (num_best - i);
 
         writer->offsets[writer->num_offsets - level] = next->address - location->value;
-        count += write_routes(writer, next, level - 1, max_routes - count);
+        count += write_routes(writer, next, level - 1, share);
     }
     return count;
 }
 
 typedef struct {
-    uint64_t offset;
+    uint32_t distance;
     size_t index;
 } order_t;
 
-static int compare_offsets(const void *a, const void *b)
+static int compare_distances(const void *a, const void *b)
 {
     const order_t *first = a, *second = b;
 
-    if (first->offset != second->offset)
-        return first->offset < second->offset ? -1 : 1;
+    if (first->distance != second->distance)
+        return first->distance < second->distance ? -1 : 1;
     return (first->index > second->index) - (first->index < second->index);
 }
 
-/* Write the routes from the static pointers of a level. Small offsets come first. */
+/* Write the routes from the static pointers of a level. Those with the shortest distance come first. */
 static bool write_level(writer_t *writer, const locations_t *statics, unsigned int level, size_t max_routes)
 {
     order_t *order;
@@ -502,12 +543,10 @@ static bool write_level(writer_t *writer, const locations_t *statics, unsigned i
     if ((order = malloc(statics->count * sizeof(*order))) == NULL)
         return false;
     for (size_t i = 0; i < statics->count; i++) {
-        const location_t *location = &statics->items[i];
-
-        order[i].offset = writer->levels[level - 1].items[location->successor].address - location->value;
+        order[i].distance = statics->items[i].distance;
         order[i].index = i;
     }
-    qsort(order, statics->count, sizeof(*order), compare_offsets);
+    qsort(order, statics->count, sizeof(*order), compare_distances);
 
     writer->num_offsets = level;
     for (size_t i = 0; i < statics->count && count < max_routes; i++) {
@@ -556,11 +595,12 @@ int sm_find_pointers(pid_t target, const pointer_search_t *search, pointer_statu
     memset(levels, 0, sizeof(levels));
     memset(statics, 0, sizeof(statics));
     pthread_mutex_init(&finder.mutex, NULL);
+    finder.max_distance = MIN(search->max_level * search->max_offset, MAX_DISTANCE);
     finder.page_size = sysconf(_SC_PAGESIZE);
     finder.block_counts = calloc(search->num_ranges + 1, sizeof(*finder.block_counts));
     finder.filter = calloc(FILTER_BITS / 8, 1);
-    finder.offset_counts = calloc(search->max_offset + 1, sizeof(*finder.offset_counts));
-    if (finder.block_counts == NULL || finder.filter == NULL || finder.offset_counts == NULL ||
+    finder.distance_counts = calloc(finder.max_distance + 1, sizeof(*finder.distance_counts));
+    if (finder.block_counts == NULL || finder.filter == NULL || finder.distance_counts == NULL ||
         !append(&levels[0], &destination))
         goto out;
 
@@ -583,8 +623,9 @@ int sm_find_pointers(pid_t target, const pointer_search_t *search, pointer_statu
     writer_t writer = { .levels = levels, .routes = routes, .route_size = search->max_level + 2 };
     result = SM_POINTERS_OK;
     for (unsigned int level = 1; level <= num_levels; level++) {
-        /* what a level does not need is left for the longer routes */
-        const size_t share = (max_routes - writer.num_routes) / (num_levels - level + 1);
+        /* Short routes are more likely to be right. What a level does not need is left for the longer ones. */
+        const size_t left = max_routes - writer.num_routes;
+        const size_t share = level < num_levels ? left - left / 2 : left;
 
         if (!write_level(&writer, &statics[level], level, share)) {
             result = SM_POINTERS_NO_MEMORY;
@@ -605,7 +646,7 @@ out:
     }
     free(finder.block_counts);
     free(finder.filter);
-    free(finder.offset_counts);
+    free(finder.distance_counts);
     pthread_mutex_destroy(&finder.mutex);
     close(finder.mem);
     return result;

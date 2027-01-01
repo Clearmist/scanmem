@@ -61,8 +61,8 @@ typedef struct {
  * first pointer, the number of offsets, and the offsets in the order in which
  * they are used. The value of a pointer plus its offset is the address of the
  * next pointer, or the address that was searched for. There is room for
- * `max_routes` of them. If there are more, those with small offsets are
- * preferred. */
+ * `max_routes` of them. If there are more, short ones with a small sum
+ * of their offsets are preferred. */
 int sm_find_pointers(pid_t target, const pointer_search_t *search, pointer_status_t *status,
                      uint64_t *routes, size_t max_routes, size_t *num_routes);
 

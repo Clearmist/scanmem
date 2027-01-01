@@ -180,6 +180,60 @@ static void test_route_limit(void)
         CHECK(routes[i * 5 + 2] == 8 * (i + 1)); /* the smallest offsets */
 }
 
+/* An object of the right route is a short distance in front of the address by chance. So there is
+   a shorter route over the same pointer, but it must not hide the right one. */
+static void test_shortcut(void)
+{
+    const uint64_t offsets[] = { 8, 0x10, 0x20 };
+    char *first = heap + 0x100000, *last = heap + 0x300000, *address = last + 0x20;
+    char *middle = address - 0xf00;
+    bool is_found = false;
+
+    clear();
+    put(statics, first, sizeof(void *));
+    put(first + 8, middle, sizeof(void *));
+    put(middle + 0x10, last, sizeof(void *));
+    CHECK(find(address, 0x1000, MAX_LEVEL) == SM_POINTERS_OK);
+    for (size_t i = 0; i < num_routes; i++)
+        is_found = is_found || is_route(i, MAX_LEVEL, statics, 3, offsets);
+    CHECK(is_found);
+}
+
+/* Many routes that only work by chance lead over the objects in front of the right one. Their
+   first offsets are small, but the offsets that follow are large. */
+static void test_crowded(void)
+{
+    const uint64_t offsets[] = { 0xa90, 0x308, 0x1f8, 0x1c };
+    char *address;
+    bool is_found = false;
+
+    clear();
+    address = build_route(statics + 0x8000, 4, offsets, sizeof(void *));
+    char *array = heap;
+    memcpy(&array, statics + 0x8000, sizeof(array));
+    memcpy(&array, array + 0xa90, sizeof(array));
+    /* slots of the same array with other objects, which are in front of the right one */
+    for (size_t i = 0; i < 8; i++) {
+        char *owner = heap + 0x3e00000 + i * 0x2000;
+
+        put(array + 0x200 + 8 * i, owner, sizeof(void *));
+        put(owner + 0x10, address - 0xf00, sizeof(void *));
+    }
+    /* other variables */
+    for (size_t i = 0; i < 1500; i++) {
+        char *object = heap + 0x2400000 + i * 0x3000;
+
+        put(statics + 8 * i, object, sizeof(void *));
+        put(object + 8, object + 0x1100, sizeof(void *));
+        put(object + 0x1108, object + 0x2200, sizeof(void *));
+        put(object + 0x2210, address - 0xff0, sizeof(void *));
+    }
+    CHECK(find_in(getpid(), address, 0x1000, MAX_LEVEL, MAX_ROUTES, sizeof(void *)) == SM_POINTERS_OK);
+    for (size_t i = 0; i < num_routes; i++)
+        is_found = is_found || is_route(i, MAX_LEVEL, statics + 0x8000, 4, offsets);
+    CHECK(is_found);
+}
+
 /* More locations than a level can keep. The good route has a smaller offset than the others. */
 static void test_location_limit(void)
 {
@@ -254,6 +308,8 @@ int main(void)
     test_loop();
     test_several_routes();
     test_route_limit();
+    test_shortcut();
+    test_crowded();
     if (sizeof(void *) == 8)
         test_location_limit();
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ && UINTPTR_MAX > UINT32_MAX && defined(MAP_32BIT)

@@ -19,13 +19,20 @@ import logging
 import re
 import time
 
-from target import Target, TargetError, format_pointer
+from target import Target, TargetError, format_pointer, is_module_address
 
 log = logging.getLogger(__name__) # only shown by scripts/dev.sh
 
-MAX_RESULTS = 20000
-QUICK_LIMITS = (6, 0x1000)    # how many pointers can follow each other, and the largest offset
-THOROUGH_LIMITS = (8, 0x1000)
+MAX_LOGGED_MATCHES = 500
+MAX_RESULTS = 200000          # the right one is among them more often if there are many
+MAX_LOGGED = 20000
+LEVEL_COST = 0x80             # one more pointer is as bad as adding this to an offset
+MAX_SAVED = 1000              # candidates that are saved with an entry
+MIN_RESTARTS = 2              # before several candidates can be accepted
+# How many pointers can follow each other, and the largest offset. An item of a list in a game with
+# Unity needs about 7: the class, its static fields, two objects, the list, its array, and the item.
+QUICK_LIMITS = (8, 0x1000)
+THOROUGH_LIMITS = (10, 0x1000)
 
 # the numbers of pointers_result_t in pointers.h
 OK, NO_ACCESS, NO_MEMORY, STOPPED = range(4)
@@ -35,6 +42,9 @@ MESSAGES = {NO_ACCESS: lambda: _('The memory of the game cannot be read. Maybe t
 REGEX_SYSTEM_PATH = re.compile(r'(/usr)?/lib(32|64|exec)?/|.*/windows/(system32|syswow64|winsxs)/|.*/lib(32|64)?/wine/|'
                                r'.*/steam-runtime|.*/SteamLinuxRuntime', re.IGNORECASE)
 REGEX_GROUPED_NUMBER = re.compile(r"[+-]?\d{1,3}(?:([,.' \u00a0\u2009\u202f\u2019])\d{3})(?:\1\d{3})*")
+
+
+REGEX_SAVED = re.compile(r'(.+?)((?:, [0-9A-F]{1,16})+)', re.IGNORECASE)
 
 
 class Candidate():
@@ -56,9 +66,62 @@ class Candidate():
     def format(self):
         return format_pointer(self.base, self.get_offsets())
 
-    # the best candidate has the smallest key
+    def to_text(self):
+        """
+        Returns the text that is saved with an entry, e.g. 'game.exe+1A2B, B8, 0, 28'
+        """
+        return ', '.join([self.base] + self.get_offsets()[::-1])
+
+    @classmethod
+    def from_text(cls, text):
+        """
+        The reverse, returns None if the text is not valid
+        """
+        match = REGEX_SAVED.fullmatch(text.strip())
+        if match is None or not is_module_address(match.group(1)):
+            return None
+        return cls(match.group(1), [int(i, 16) for i in match.group(2).split(',')[1:]])
+
+    # The best candidate has the smallest key. Large steps are a sign of a pointer that leads to another
+    # object by chance, so a long route with small steps can be better than a short one.
     def get_rank(self):
-        return self.is_system, len(self.steps), sum(self.steps), self.base, self.steps
+        return self.is_system, sum(self.steps) + LEVEL_COST * len(self.steps), self.base, self.steps
+
+
+class Selection():
+    """
+    The candidates that are left, and how often the game was restarted to check them
+
+    candidates: the best one is the first one
+    restarts: how many restarts they have passed
+    instance: the instance of the game that they were found or checked in, None if it is not known
+    """
+    def __init__(self, candidates, restarts=0, instance=None):
+        self.candidates = candidates
+        self.restarts = restarts
+        self.instance = instance
+        self._old_count = len(candidates)
+
+    def start_round(self):
+        """
+        The game was restarted, so the next matches are compared with the current candidates
+        """
+        self._old_count = len(self.candidates)
+
+    def finish_round(self, matches, instance):
+        """
+        Keeps the candidates that lead to the right address in this instance of the game. Returns
+        True if another restart is not expected to help.
+        """
+        is_restart = self.instance is not None and instance != self.instance
+        self.restarts += is_restart
+        self.instance = instance
+        self.candidates = matches
+        if len(matches) == 1:
+            return self.restarts > 0
+        # Several of them can be permanent, e.g. if the game has two pointers to the same object.
+        # Then no restart would ever remove the others.
+        return is_restart and self.restarts >= MIN_RESTARTS and len(matches) == self._old_count
 
 
 class Resolver():
@@ -209,10 +272,12 @@ class Search():
         log.debug('result %d with %d routes after %.1f s', result, len(routes), time.monotonic() - start_time)
         if result != OK:
             return result, []
+        if len(routes) == MAX_RESULTS:
+            log.debug('there are more routes than the limit, so the right one may be missing')
         candidates = self._get_candidates(routes)
         log.debug('%d candidates still lead to the address', len(candidates))
         if log.isEnabledFor(logging.DEBUG):
-            log.debug('candidates:\n%s', '\n'.join(i.format() for i in candidates))
+            log.debug('candidates:\n%s', '\n'.join(i.format() for i in candidates[:MAX_LOGGED]))
         return OK, candidates
 
     def _get_candidates(self, routes):
@@ -309,4 +374,6 @@ def check_candidates(target, candidates, is_match):
             addresses.add(address)
     log.debug('%d of %d candidates match, at %d addresses. All lead to %d addresses.', len(matches),
               len(candidates), len(addresses), len(results) - 1)
+    if matches and log.isEnabledFor(logging.DEBUG):
+        log.debug('matches:\n%s', '\n'.join(i.format() for i in matches[:MAX_LOGGED_MATCHES]))
     return matches, len(addresses)

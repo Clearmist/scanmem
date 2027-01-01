@@ -23,7 +23,7 @@ class FakeTarget():
     def __init__(self):
         self.symbols = {}
         self.data = bytearray(256)
-    def evaluate(self, text):
+    def evaluate(self, text, allow_null=False):
         return int(text, 16)
     def read(self, address, size):
         return bytes(self.data[address:address + size]) if address + size <= len(self.data) else None
