@@ -48,7 +48,7 @@ The interface is similar to the Windows-only Cheat Engine.
   * Drag a tab to move it. Switch tabs with a click or Ctrl+PageUp/PageDown
   * Selecting another process clears the matches in all tabs
 - Add a candidate address to the list below by double-click on it or use the context-menu
-- There you can edit description, value, and lock it.
+- There you can edit the description and the value. Check the box in the "Active" column to lock the value
 - Use "Browse this address" in the context-menu of both lists to open the memory editor
   * The address and the bytes of the value you opened it for stay highlighted, so you can find your way back
   * The upper table has the opcodes. It only moves to an address if there is code
@@ -60,8 +60,11 @@ The interface is similar to the Windows-only Cheat Engine.
   * Click an address to fill it in below, then choose its type and add it to the cheat list
   * If you opened it for a pointer in the cheat list, addresses in the same memory region are shown as e.g. `P->2851fb36c` and are added as pointers too. Only their last offset is different. Hover over the address to see its offsets. Remove `P->` to add the plain address
 - Add a cheat table of Cheat Engine (`.ct`) to the cheat library with "Add file" or Ctrl+O, then double-click it to load it
-  * Select the process of the game, then check the box of a script to enable it. Uncheck it to disable it again
-  * Change the values below a script like any other value. Values with a list of choices show their names, e.g. "Enabled"
+  * Select the process of the game, then check the box of a script in the "Active" column to enable it. Uncheck it to disable it again. A spinner replaces the box while the script is loading
+  * Scripts that are still enabled are disabled when you close Game Conqueror
+  * Change the values below a script like any other value. Values with a list of choices show their names
+  * If a setting of a script can only be turned on or off, use the box in the "Active" column. Its value is not shown, and the box is disabled until the script is enabled
+  * Groups only have a checkbox if it also enables or disables the entries below them. Settings of a script with a list of other choices have none because only you change them, so there is no need to lock them
   * Values show `??` until their script is enabled and the game has loaded what they belong to
   * If a script is made for another version of the game, a message lists what was not found. Nothing is changed in the game then
   * Drag entries to move them or to put them into a group

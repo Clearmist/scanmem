@@ -1155,8 +1155,8 @@ msgid "Line:"
 msgstr "Строка:"
 
 #: ../gui/cheatlist.py:316
-msgid "Lock"
-msgstr "Заблокировать"
+msgid "Active"
+msgstr "Активно"
 
 #: ../gui/cheatlist.py:340
 msgid "Notes"

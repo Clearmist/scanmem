@@ -1144,8 +1144,8 @@ msgid "Line:"
 msgstr "Línea:"
 
 #: ../gui/cheatlist.py:316
-msgid "Lock"
-msgstr "Bloqueo"
+msgid "Active"
+msgstr "Activo"
 
 #: ../gui/cheatlist.py:340
 msgid "Notes"

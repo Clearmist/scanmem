@@ -1150,8 +1150,8 @@ msgid "Line:"
 msgstr "Zeile:"
 
 #: ../gui/cheatlist.py:316
-msgid "Lock"
-msgstr "Festhalten"
+msgid "Active"
+msgstr "Aktiv"
 
 #: ../gui/cheatlist.py:340
 msgid "Notes"

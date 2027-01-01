@@ -202,6 +202,122 @@ for name, path, executable, response, expected in (
     asking.when_ready_for(os.getpid(), lambda: calls.append('attach'))
     check(name, calls == expected, calls)
 
+# a script is marked as loading while it runs, also if it fails
+class LoadingList(FakeList):
+    def __init__(self):
+        super().__init__(None)
+        self._loading = set()
+        self._enabled = []
+        self.calls = []
+        self.error = None
+
+    def _update_spinners(self):
+        return False
+
+    def _show_children(self, entry):
+        pass
+
+    def _run_script(self, entry, value):
+        self.calls.append((entry, value, entry in self._loading))
+        self.set_active(entry, value, []) # ignored, the script is already loading
+        if self.error is not None:
+            raise self.error
+
+for name, error, is_active in (('script', None, True), ('failed script', target.TargetError('no'), False)):
+    loading = LoadingList()
+    loading.error = error
+    script = Entry(cheatlist.SCRIPT, 'script')
+    child = Entry(cheatlist.SCRIPT, 'child')
+    script.children = [child]
+    script.options = {'moActivateChildrenAsWell'}
+    messages = []
+    loading.set_active(script, True, messages)
+    check(name, script.is_active == child.is_active == is_active and len(messages) == (not is_active), messages)
+    check(name + ' is loading', loading.calls == [(i, True, True) for i in ([script, child] if is_active else [script])],
+          loading.calls)
+    check(name + ' is not loading anymore', not loading._loading)
+
+# all scripts are disabled when the program is closed, the last one first
+class ClosingList(LoadingList):
+    def __init__(self, is_dead=False):
+        super().__init__()
+        self.target = process
+        self.gc.backend = types.SimpleNamespace(process_is_dead=lambda _pid: is_dead)
+        self.gc.is_scanning = False
+        self.gc.begin_work = self.gc.end_work = lambda: None
+        self.treeview = types.SimpleNamespace(is_focus=lambda: False)
+
+    def collect_entries(self):
+        return self.rows
+
+    def read_entry(self, entry):
+        pass
+
+    def _show_row(self, iter, entry):
+        pass
+
+    def show_errors(self, errors):
+        self.calls.append('error')
+
+    def _run_dialog(self, _dialog):
+        self.calls.append('ask')
+
+for name, error, is_dead, expected in (('disable', None, False, [1, 0, 'close']),
+                                       ('disable fails', target.TargetError('no'), False, [1, 0, 'error', 'close']),
+                                       ('process has exited', None, True, ['close'])):
+    closing = ClosingList(is_dead)
+    scripts = closing.rows = [Entry(cheatlist.SCRIPT, str(i)) for i in range(2)]
+    for script in scripts:
+        closing.set_active(script, True, [])
+    check(name + ': enabled', closing.has_enabled_scripts() != is_dead)
+    closing.calls.clear()
+    closing.error = error
+    loop = cheatlist.GLib.MainLoop()
+    timeout = cheatlist.GLib.timeout_add_seconds(5, loop.quit)
+    cheatlist.GLib.idle_add(closing.disable_scripts, lambda: (closing.calls.append('close'), loop.quit()))
+    loop.run()
+    cheatlist.GLib.source_remove(timeout)
+    calls = [scripts.index(i[0]) if isinstance(i, tuple) else i for i in closing.calls]
+    check(name, calls == expected, calls)
+
+# settings that only turn something on or off
+import xml.etree.ElementTree as ElementTree
+from cheattable import DropDownList
+class SwitchList(FakeList):
+    def _set_value(self, entry, value):
+        entry.value = value
+
+    def _get_edited(self, _path):
+        return [(None, entry) for entry in self.rows]
+
+def make_setting(choices, address='bEnable', typestr='uint32', value='0'):
+    entry = Entry(VALUE, 'setting', typestr, address)
+    element = ElementTree.Element('DropDownList', {'DisplayValueAsItem': '1'})
+    element.text = choices
+    entry.drop_down = DropDownList(element)
+    entry.value = value
+    return entry
+
+switches = SwitchList(None)
+on_off = '0:Disabled\n1:Enabled\n'
+for name, entry, is_switch in (('on and off', make_setting(on_off), True),
+                               ('other choices', make_setting(on_off + '2:Auto'), False),
+                               ('other values', make_setting('1:A\n2:B'), False),
+                               ('plain address', make_setting(on_off, '1234'), False),
+                               ('float', make_setting(on_off, typestr='float32'), False)):
+    check('switch: ' + name, switches._is_switch(entry) == is_switch)
+first, second, unknown = make_setting(on_off), make_setting(on_off, value='1'), make_setting(on_off, value=None)
+switches.rows = [first, second, unknown]
+switches.model = types.SimpleNamespace(get_iter=lambda path: path, get_value=lambda iter, _column: switches.rows[iter])
+for clicked, expected in ((0, '1'), (1, '0')):
+    switches._toggled_cb(None, clicked)
+    check('toggled switch', [i.value for i in switches.rows] == [expected, expected, None])
+    check('checkbox of a switch', [switches._get_row(i)[0] for i in switches.rows] == [expected == '1'] * 2 + [False])
+    check('value of a switch', switches._get_row(first)[4] == '')
+    check('text for Lua', switches.get_shown_value(first) == ('Enabled' if expected == '1' else 'Disabled'))
+check('a switch is not locked', not any(i.is_active for i in switches.rows))
+check('value of a script', switches._get_row(Entry(cheatlist.SCRIPT, 'script'))[4] == '<script>')
+
 pointer.offsets = ['gold']
 check('symbols need a table', not cheats._is_simple())
 

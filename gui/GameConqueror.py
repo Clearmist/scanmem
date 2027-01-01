@@ -600,6 +600,7 @@ class GameConqueror():
         self.maps = []
         self.unreadable_regions = [] # of the target process, as found by the scans of all tabs
         self.is_scanning = False
+        self.closes_after_scan = False
         self.exit_flag = False # currently for data_worker only, other 'threads' may also use this flag
 
         self.backend = Scanmem(os.path.join(LIBDIR, 'libscanmem.so.1'))
@@ -2173,6 +2174,9 @@ class GameConqueror():
         self.scan_button.set_visible(True)
 
         self.is_scanning = False
+        if self.closes_after_scan:
+            self.cheatlist.disable_scripts(self.main_window.destroy)
+            return False
         if was_first_scan: # later scans only read the matches
             self.update_unreadable_regions()
         self.update_scan_result()
@@ -2324,13 +2328,22 @@ class GameConqueror():
         with self.command_lock:
             self.backend.send_command('write %s %s %s'%(typestr, addr, value))
 
-    # ask about unsaved changes and scripts that are still enabled before the window is closed
+    # ask about unsaved changes and disable all scripts before the window is closed
     def main_window_delete_event_cb(self, window, event, data=None):
-        if self.stop_button.get_visible(): # a scan does not keep the window open
-            self.cheatlist.when_saved(self.main_window.destroy)
-        elif not self.is_scanning:
-            self.cheatlist.close(self.main_window.destroy)
+        # a scan does not keep the window open, but other work does
+        if not self.closes_after_scan and (self.stop_button.get_visible() or not self.is_scanning):
+            self.cheatlist.when_saved(self.disable_scripts_and_close)
         return True
+
+    def disable_scripts_and_close(self):
+        if not self.is_scanning:
+            self.cheatlist.disable_scripts(self.main_window.destroy)
+        elif self.cheatlist.has_enabled_scripts():
+            # the scripts cannot be disabled before the scan has stopped
+            self.closes_after_scan = True
+            self.backend.set_stop_flag(True)
+        else:
+            self.main_window.destroy()
 
     def exit(self, object, data=None):
         self.exit_flag = True

@@ -1143,8 +1143,8 @@ msgid "Line:"
 msgstr "Red:"
 
 #: ../gui/cheatlist.py:316
-msgid "Lock"
-msgstr "Zaključaj"
+msgid "Active"
+msgstr "Aktivno"
 
 #: ../gui/cheatlist.py:340
 msgid "Notes"

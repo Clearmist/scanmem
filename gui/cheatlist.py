@@ -42,9 +42,11 @@ from target import Target, TargetError, format_pointer, is_module_address, is_pl
 
 REFRESH_INTERVAL = 4 # look for new modules at every fourth update
 UNREADABLE = '??'
+SCRIPT_VALUE = '<script>' # shown as the value of a script, like in Cheat Engine
 LIST_VERSION = 2 # of the JSON files, 1 has arrays in 'cheat_list' and no metadata
 MAX_SHOWN_COMMANDS = 12 # in the message about unsupported commands
 MAX_MESSAGE_WIDTH = 60  # in characters
+SPINNER_INTERVAL = 60   # in milliseconds, GTK shows one turn of a spinner in 12 steps
 
 # columns of the model
 COL_ACTIVE, COL_DESCRIPTION, COL_ADDRESS, COL_TYPE, COL_VALUE, COL_NOTES, COL_ENTRY = range(7)
@@ -255,6 +257,26 @@ class LuaHost():
         return entry.current_address
 
 
+class ActiveRenderer(Gtk.CellRendererToggle):
+    """
+    A checkbox, or a spinner at the same place. With two renderers GTK would give no space to the
+    one that was hidden when it calculated the width of the column.
+
+    pulse: the step of the spinner, None for the checkbox
+    """
+    def __init__(self):
+        super().__init__()
+        self.pulse = None
+        self._spinner = Gtk.CellRendererSpinner(active=True)
+
+    def do_render(self, cr, widget, background_area, cell_area, flags):
+        if self.pulse is None:
+            Gtk.CellRendererToggle.do_render(self, cr, widget, background_area, cell_area, flags)
+            return
+        self._spinner.set_property('pulse', self.pulse)
+        self._spinner.render(cr, widget, background_area, cell_area, flags)
+
+
 class CheatList():
     """
     gc: the GameConqueror
@@ -284,6 +306,9 @@ class CheatList():
         self.has_dialog = False
         self._locked = {}         # id of an entry -> entry
         self._enabled = []        # the scripts, in the order in which they were enabled
+        self._loading = set()     # the scripts that are being enabled or disabled, by any thread
+        self._spinner_id = None   # of the timer that turns their spinners
+        self._spinner_pulse = 0
         self._updates = 0
         self._pending_symbols = []
         self._drop_down_models = {}
@@ -313,8 +338,13 @@ class CheatList():
             return misc.treeview_append_column(self.treeview, title, column, data_func=data_func,
                                                signals=signals, **kwargs)
 
-        append(_('Lock'), COL_ACTIVE, self._toggle_data_func, renderer_class=Gtk.CellRendererToggle)
-        self.treeview.get_column(0).get_cells()[0].connect('toggled', self._toggled_cb)
+        try:
+            gi.require_foreign('cairo')
+            renderer_class = ActiveRenderer
+        except ImportError: # renderers cannot be written in Python without pycairo
+            renderer_class = Gtk.CellRendererToggle
+        column = append(_('Active'), COL_ACTIVE, self._toggle_data_func, renderer_class=renderer_class)
+        column.get_cells()[0].connect('toggled', self._toggled_cb)
         column = append(_('Description'), COL_DESCRIPTION, self._description_data_func, self._edit_description_cb,
                         attributes=(('text', COL_DESCRIPTION),), properties=(('editable', True),))
         self.treeview.set_expander_column(column)
@@ -444,6 +474,8 @@ class CheatList():
         self.is_editing = True
         # PyGObject would destroy a combobox after this, since GTK has no reference to it yet
         self._editable = editable
+        if isinstance(editable, Gtk.ComboBox):
+            misc.combobox_open_for_editing(editable, self.treeview)
 
     def _editing_canceled_cb(self, *_args):
         self.is_editing = False
@@ -453,7 +485,16 @@ class CheatList():
     def _toggle_data_func(self, _column, cell, model, iter, _data=None):
         entry = model.get_value(iter, COL_ENTRY)
         cell.set_property('active', model.get_value(iter, COL_ACTIVE))
-        cell.set_property('visible', entry is not None and self._can_be_active(entry))
+        cell.set_property('visible', entry is not None and self._has_checkbox(entry))
+        is_loading = entry in self._loading
+        # the value of a switch is not known before its script is enabled
+        is_known = entry is None or not self._is_switch(entry) or entry.value is not None
+        cell.set_property('activatable', is_known and not is_loading)
+        cell.set_property('sensitive', is_known)
+        if isinstance(cell, ActiveRenderer):
+            cell.pulse = self._spinner_pulse if is_loading else None
+        else:
+            cell.set_property('inconsistent', is_loading)
 
     def _description_data_func(self, _column, cell, model, iter, _data=None):
         entry = model.get_value(iter, COL_ENTRY)
@@ -477,12 +518,14 @@ class CheatList():
 
     def _value_data_func(self, _column, cell, model, iter, _data=None):
         entry = model.get_value(iter, COL_ENTRY)
-        cell.set_property('visible', entry is None or self._get_drop_down(entry) is None)
-        cell.set_property('editable', entry is not None and self._has_value(entry) and entry.value is not None)
+        is_switch = entry is not None and self._is_switch(entry)
+        cell.set_property('visible', entry is None or is_switch or self._get_drop_down(entry) is None)
+        cell.set_property('editable', entry is not None and not is_switch and self._has_value(entry)
+                          and entry.value is not None)
 
     def _drop_down_data_func(self, _column, cell, model, iter, _data=None):
         entry = model.get_value(iter, COL_ENTRY)
-        drop_down = self._get_drop_down(entry) if entry is not None else None
+        drop_down = self._get_drop_down(entry) if entry is not None and not self._is_switch(entry) else None
         cell.set_property('visible', drop_down is not None)
         if drop_down is not None:
             if drop_down not in self._drop_down_models:
@@ -519,6 +562,34 @@ class CheatList():
         if entry.kind == GROUP: # it only makes sense if something depends on it
             return bool(entry.options & {'moHideChildren', 'moActivateChildrenAsWell', 'moDeactivateChildrenAsWell'})
         return entry.kind == SCRIPT or entry.is_supported
+
+    # Some entries can be active, e.g. for Lua code, but a checkbox would be of no use to the user
+    def _has_checkbox(self, entry):
+        if entry.kind == GROUP: # the arrow of the row already shows and hides the children
+            return bool(entry.options & {'moActivateChildrenAsWell', 'moDeactivateChildrenAsWell'})
+        if entry.kind == VALUE and not entry.is_active and self._is_setting(entry):
+            return self._is_switch(entry)
+        return self._can_be_active(entry)
+
+    # Check if the value is a setting of a script. Only the user changes it, so there is no need to
+    # lock it. It has a list of choices, and its address is just a symbol that a script registers.
+    def _is_setting(self, entry):
+        return (self._get_drop_down(entry) is not None and not entry.offsets
+                and re.fullmatch(r'[A-Za-z_]\w*', entry.address.strip()) is not None
+                and self._get_number(entry) is None
+                and all(name != entry.address.strip() for name, _address in self.table.symbols))
+
+    # Check if the setting only turns something on or off, with the values 0 and 1. Its checkbox
+    # changes the value instead of locking it.
+    def _is_switch(self, entry):
+        if entry.kind != VALUE or not entry.typestr.startswith(('int', 'uint')) or not self._is_setting(entry):
+            return False
+        return sorted(value for value, _description in self._get_drop_down(entry).items) == ['0', '1']
+
+    def _is_checked(self, entry):
+        if self._is_switch(entry):
+            return entry.value is not None and int(entry.value) != 0
+        return entry.is_active
 
     # yield (iter, entry) of all rows below `parent`
     def _walk_rows(self, parent=None):
@@ -603,7 +674,13 @@ class CheatList():
         else:
             address = self._get_shown_address(entry)
             typestr = entry.typestr
-        return (entry.is_active, entry.description, address, typestr, self.get_shown_value(entry), entry.notes)
+        if entry.kind == SCRIPT:
+            value = SCRIPT_VALUE
+        elif self._is_switch(entry): # the checkbox shows it
+            value = ''
+        else:
+            value = self.get_shown_value(entry)
+        return (self._is_checked(entry), entry.description, address, typestr, value, entry.notes)
 
     def _show_row(self, iter, entry):
         row = self._get_row(entry)
@@ -736,13 +813,20 @@ class CheatList():
     def _toggled_cb(self, _cell, path):
         rows = self._get_edited(path)
         clicked = self.model.get_value(self.model.get_iter(path), COL_ENTRY)
-        entries = [entry for _iter, entry in rows if self._can_be_active(entry)]
+        is_checked = self._is_checked(clicked)
+        entries = []
+        for _iter, entry in rows:
+            if self._is_switch(entry):
+                if entry.value is not None:
+                    self._set_value(entry, self._parse_value(entry, '0' if is_checked else '1'))
+            elif self._has_checkbox(entry):
+                entries.append(entry)
         # rows that differ from the clicked one are toggled too, as long as there are only values
         if all(entry.kind == VALUE and not entry.options for entry in entries):
             for entry in entries:
                 self.set_active(entry, not entry.is_active, [])
         else:
-            self.change_active(entries, not clicked.is_active)
+            self.change_active(entries, not is_checked)
 
     def _edit_description_cb(self, _cell, path, new_text):
         for iter, entry in self._get_edited(path):
@@ -757,7 +841,7 @@ class CheatList():
         self._changed()
 
     def _edit_value_cb(self, _cell, path, new_text):
-        if new_text == '': # ignore empty value
+        if not new_text: # empty, or None if nothing was chosen from a drop-down list
             self.is_editing = False
             return
         self._set_values(self._get_edited(path), self._parse_value, new_text)
@@ -804,6 +888,9 @@ class CheatList():
             raise TargetError(str(e)) from None
 
     def _edit_type_cb(self, _cell, path, new_text):
+        if new_text is None: # nothing was chosen
+            self.is_editing = False
+            return
         for iter, entry in self._get_edited(path):
             if not self._has_value(entry) or new_text == entry.typestr:
                 continue
@@ -1096,12 +1183,25 @@ class CheatList():
         Locks a value or enables a script, or the opposite. Appends to the list `errors`. This can
         be called by any thread, but the scans of a script can take some seconds.
         """
-        if entry.is_active == value or not self._can_be_active(entry):
+        if entry.is_active == value or entry in self._loading or not self._can_be_active(entry):
             return
         if not value and 'moDeactivateChildrenAsWell' in entry.options:
             # the code of the children may need this one
             for child in reversed(entry.children):
                 self.set_active(child, False, errors)
+        if entry.kind == SCRIPT:
+            self._set_loading(entry, True)
+        try:
+            is_done = self._change_state(entry, value, errors)
+        finally:
+            if entry.kind == SCRIPT:
+                self._set_loading(entry, False)
+        if is_done and value and 'moActivateChildrenAsWell' in entry.options:
+            for child in entry.children:
+                self.set_active(child, True, errors)
+
+    # do what set_active() does for one entry, return False if that failed
+    def _change_state(self, entry, value, errors):
         if entry.kind == SCRIPT:
             try:
                 self._run_script(entry, value)
@@ -1110,11 +1210,11 @@ class CheatList():
                     errors.append(UnsupportedMessage(e.unsupported, entry.description, e.line))
                 else:
                     errors.append('%s: %s' % (entry.description, e))
-                return
+                return False
             except Exception as e: # pylint: disable=broad-except
                 traceback.print_exc()
                 errors.append('%s: %s' % (entry.description, _('Internal error: %r') % (e,)))
-                return
+                return False
             if value:
                 self._enabled.append(entry)
             elif entry in self._enabled:
@@ -1124,15 +1224,35 @@ class CheatList():
                 if entry.value is None:
                     self.read_entry(entry)
                 if entry.value is None:
-                    return # there is nothing to lock
+                    return False # there is nothing to lock
                 self._locked[id(entry)] = entry
             else:
                 self._locked.pop(id(entry), None)
         entry.is_active = value
         self.on_main(self._show_children, entry)
-        if value and 'moActivateChildrenAsWell' in entry.options:
-            for child in entry.children:
-                self.set_active(child, True, errors)
+        return True
+
+    # Show a spinner instead of the checkbox, or the opposite. This can be called by any thread.
+    def _set_loading(self, entry, value):
+        if value:
+            self._loading.add(entry)
+        else:
+            self._loading.discard(entry)
+        GLib.idle_add(self._update_spinners)
+
+    def _update_spinners(self):
+        self.treeview.queue_draw()
+        if self._loading and self._spinner_id is None:
+            self._spinner_id = GLib.timeout_add(SPINNER_INTERVAL, self._turn_spinners)
+        return False
+
+    def _turn_spinners(self):
+        if not self._loading:
+            self._spinner_id = None
+            return False
+        self._spinner_pulse = (self._spinner_pulse + 1) % 12
+        self.treeview.queue_draw()
+        return True
 
     def _run_script(self, entry, value):
         if self.target is None:
@@ -1145,11 +1265,12 @@ class CheatList():
                 assembler.disable(entry.script, entry.state)
                 entry.state = None
 
-    def change_active(self, entries, value, then=None):
+    def change_active(self, entries, value, then=None, ignores_errors=False):
         """
         Does the same as set_active for several entries, without blocking the window
 
         then: function that is called afterwards unless there were errors
+        ignores_errors: also call `then` if there were errors, after showing them
         """
         if self.gc.is_scanning:
             return
@@ -1171,18 +1292,37 @@ class CheatList():
                 self._show_row(iter, entry)
             if errors:
                 self.show_errors(errors)
-            elif then is not None:
+            if then is not None and (ignores_errors or not errors):
                 then()
             return False
         threading.Thread(target=work, daemon=True).start()
+
+    def _get_enabled_scripts(self, entries):
+        if self.target is None or self.gc.backend.process_is_dead(self.target.pid):
+            return []
+        # scripts may need the ones that were enabled before them
+        return [entry for entry in reversed(self._enabled) if entry in entries]
+
+    def has_enabled_scripts(self):
+        return bool(self._get_enabled_scripts(self.get_all_entries()))
+
+    def disable_scripts(self, then):
+        """
+        Disables all scripts without asking and calls `then`, even if some could not be disabled
+        """
+        scripts = self._get_enabled_scripts(self.get_all_entries())
+        if scripts:
+            self.change_active(scripts, False, then, ignores_errors=True)
+        else:
+            then()
 
     def when_inactive(self, entries, then):
         """
         Calls `then` after asking what to do with the enabled scripts among `entries`, unless the
         user cancels
         """
-        scripts = [entry for entry in reversed(self._enabled) if entry in entries]
-        if not scripts or self.target is None or self.gc.backend.process_is_dead(self.target.pid):
+        scripts = self._get_enabled_scripts(entries)
+        if not scripts:
             then()
             return
         dialog = Gtk.MessageDialog(transient_for=self.gc.main_window, modal=True,

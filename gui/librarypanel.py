@@ -497,13 +497,7 @@ class LibraryPanel():
     def _store_editing_started_cb(self, _renderer, combobox, _path):
         # PyGObject would destroy it after this, since GTK has no reference to it yet
         self._store_combobox = combobox
-        misc.combobox_open_on_click(combobox)
-        # the click that started this is over, so open the list without another one
-        def popup():
-            if combobox is self._store_combobox and combobox.get_mapped():
-                combobox.popup()
-            return False
-        GLib.idle_add(popup)
+        misc.combobox_open_for_editing(combobox, self.treeview)
 
     # text: None if nothing was chosen from a drop-down list
     def _edited_cb(self, _renderer, _tree_path, text, number):

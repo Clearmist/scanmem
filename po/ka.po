@@ -1150,8 +1150,8 @@ msgid "Line:"
 msgstr "ხაზი:"
 
 #: ../gui/cheatlist.py:316
-msgid "Lock"
-msgstr "ჩაკეტვა"
+msgid "Active"
+msgstr "აქტიური"
 
 #: ../gui/cheatlist.py:340
 msgid "Notes"

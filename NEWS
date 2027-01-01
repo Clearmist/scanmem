@@ -122,6 +122,14 @@ GUI
 * Attaching to another game while a saved cheat list is open asks whether to start
   a new list
 * New column "Notes" in the cheat list
+* The cheat list only shows checkboxes that are useful. Groups that only show their
+  children have none, and neither have the settings of scripts with a list of choices,
+  unless they only turn something on or off. Then the checkbox changes the setting
+* Scripts show <script> in the column "Value"
+* The column "Lock" of the cheat list is now called "Active", because it also enables
+  scripts. It shows a spinner instead of the checkbox while a script is loading
+* Scripts that are still enabled are disabled when Game Conqueror is closed
+* Bug fix: drop-down lists in the cheat list closed when the mouse button was released
 * The button of the memory editor is to the right of the progress bar
 * Errors while opening or saving a cheat list are shown
 * The dialog to open a cheat list starts in the home directory of the user

@@ -283,6 +283,39 @@ def combobox_open_on_click(combobox):
     # the menu scrolled, with arrows over the first and last options
     combobox.set_wrap_width(1)
 
+# do the same for the `combobox` that was just made to edit a cell of `treeview`
+# It opens without another click. If a click started the editing, it opens when that ends.
+def combobox_open_for_editing(combobox, treeview):
+    combobox_open_on_click(combobox)
+
+    event = Gtk.get_current_event()
+    if event is None or event.type != Gdk.EventType.BUTTON_PRESS:
+        def popup():
+            if combobox.get_mapped():
+                combobox.popup()
+            return False
+        if not combobox.get_has_entry(): # otherwise the user may want to type
+            GLib.idle_add(popup) # it is not visible yet
+        return
+
+    # After a click GTK opens the options by itself, and may do so before the release.
+    # So hold that back. Both GTK and popup() emit this signal.
+    was_held_back = False
+    def popup_cb(_combobox):
+        nonlocal was_held_back
+        was_held_back = True
+        combobox.stop_emission_by_name('popup')
+    popup_handler = combobox.connect('popup', popup_cb)
+
+    # the treeview gets the release, because the button was pressed there
+    def release_cb(_treeview, _event):
+        treeview.disconnect(release_handler)
+        combobox.disconnect(popup_handler)
+        if was_held_back and combobox.get_mapped():
+            combobox.popup()
+        return False
+    release_handler = treeview.connect('button-release-event', release_cb)
+
 # do the same for the file filters of the Gtk.FileChooserDialog `dialog`
 def file_chooser_open_on_click(dialog):
     # GTK has no function to get the combobox, so look for it in the internal children
